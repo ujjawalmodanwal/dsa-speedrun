@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DSA Speedrun Bridge</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-hover: #79b8ff;
+      --green-bg: rgba(46, 160, 67, 0.16);
+      --green-fg: #3fb950;
+      --green-bd: rgba(63, 185, 80, 0.4);
+      --red-bg: rgba(248, 81, 73, 0.16);
+      --red-fg: #f85149;
+      --red-bd: rgba(248, 81, 73, 0.4);
+      --amber-bg: rgba(210, 153, 34, 0.16);
+      --amber-fg: #d29922;
+      --amber-bd: rgba(210, 153, 34, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      width: 360px;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .status-pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-pill.connected {
+      background: var(--green-bg);
+      color: var(--green-fg);
+      border-color: var(--green-bd);
+    }
+
+    .status-pill.disconnected {
+      background: var(--red-bg);
+      color: var(--red-fg);
+      border-color: var(--red-bd);
+    }
+
+    .status-pill.invalid_token {
+      background: var(--amber-bg);
+      color: var(--amber-fg);
+      border-color: var(--amber-bd);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .card:last-child {
+      margin-bottom: 0;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field:last-of-type {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    input[type="url"],
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--muted);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: #1f6feb;
+      border-color: rgba(240, 246, 252, 0.15);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #388bfd;
+    }
+
+    .btn-sync {
+      width: 100%;
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .btn-sync:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+
+    .feedback {
+      min-height: 16px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .feedback.error {
+      color: var(--red-fg);
+    }
+
+    .feedback.ok {
+      color: var(--green-fg);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      margin-top: 9px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .sync-status {
+      margin: 8px 0 0;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="title-group">
+      <h1>DSA Speedrun Bridge</h1>
+      <p>Local CLI ↔ LeetCode</p>
+    </div>
+    <span id="status-pill" class="status-pill" aria-live="polite">Checking...</span>
+  </header>
+
+  <section class="card">
+    <form id="config-form">
+      <div class="field">
+        <label for="bridge-url">Bridge URL</label>
+        <input
+          id="bridge-url"
+          type="url"
+          placeholder="http://127.0.0.1:8765"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="bridge-token">X-Speedrun-Token</label>
+        <div class="input-row">
+          <input
+            id="bridge-token"
+            type="password"
+            placeholder="Paste token from speedrun init"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button
+            id="toggle-token-btn"
+            class="btn-secondary"
+            type="button"
+            aria-label="Toggle token visibility"
+          >
+            Show
+          </button>
+        </div>
+      </div>
+
+      <button id="save-btn" class="btn-primary" type="submit">
+        Save &amp; Reconnect
+      </button>
+      <div id="config-feedback" class="feedback" role="status"></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <button id="sync-btn" class="btn-sync" type="button">
+      Sync Solved History
+    </button>
+    <div class="progress-track" aria-hidden="true">
+      <div id="sync-progress-fill" class="progress-fill"></div>
+    </div>
+    <p id="sync-status" class="sync-status" aria-live="polite">Idle</p>
+  </section>
+
+  <script src="../dist/popup.js"></script>
+</body>
+</html>

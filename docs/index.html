@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>DSA Speedrun Quest | 8-Bit Elo Interview Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+  <div id="crt-overlay" class="crt-overlay" aria-hidden="true"></div>
+
+  <header class="arcade-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="pixel-emblem" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="40" height="40" aria-hidden="true">
+            <rect x="2" y="1" width="12" height="2" fill="#ffd166" />
+            <rect x="1" y="3" width="14" height="10" fill="#1b2340" />
+            <rect x="3" y="5" width="4" height="2" fill="#38d9a9" />
+            <rect x="9" y="5" width="4" height="2" fill="#38d9a9" />
+            <rect x="6" y="8" width="4" height="3" fill="#4cc9f0" />
+            <rect x="3" y="12" width="10" height="2" fill="#ff5c7c" />
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">INSERT COIN // INTERVIEW &amp; OA GRIND</p>
+          <h1>DSA SPEEDRUN QUEST</h1>
+          <p class="subtitle">1,195 LeetCode Bosses • Sorted Low → High Zerotrac Elo</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" id="next-quest-btn" class="pixel-btn pixel-btn-gold">
+          ★ NEXT QUEST
+        </button>
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          class="pixel-btn"
+          aria-pressed="false"
+        >
+          ☀ DAY MODE
+        </button>
+        <button
+          type="button"
+          id="crt-toggle-btn"
+          class="pixel-btn"
+          aria-pressed="true"
+        >
+          CRT: ON
+        </button>
+      </div>
+    </div>
+
+    <section class="hud-bar" aria-label="Player Progress Summary">
+      <div class="hud-stat">
+        <span class="hud-label">QUESTS CLEARED</span>
+        <span class="hud-value" id="hud-solved">0 / 1,195</span>
+      </div>
+      <div class="hud-stat hud-xp-block">
+        <div class="hud-xp-top">
+          <span class="hud-label">GLOBAL XP</span>
+          <span class="hud-value" id="hud-pct">0.0%</span>
+        </div>
+        <div
+          class="pixel-progress"
+          role="progressbar"
+          aria-label="Overall solved progress"
+          aria-valuemin="0"
+          aria-valuemax="1195"
+          aria-valuenow="0"
+          id="global-progress"
+        >
+          <div class="pixel-progress-fill" id="global-progress-fill"></div>
+        </div>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">PLAYER RANK / PEAK ELO</span>
+        <span class="hud-value" id="hud-rank">LVL 1 • ELO 0</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">STREAK / RE-SOLVE</span>
+        <span class="hud-value" id="hud-streak">0d • 0 QUEUED</span>
+      </div>
+    </section>
+
+    <nav class="toolbar" aria-label="View and Data Controls">
+      <div class="view-tabs" role="group" aria-label="View mode">
+        <button type="button" class="pixel-btn is-active" data-view="cards" aria-pressed="true">
+          TOPIC CARDS (12)
+        </button>
+        <button type="button" class="pixel-btn" data-view="all" aria-pressed="false">
+          ALL BOSSES (BY ELO)
+        </button>
+        <button type="button" class="pixel-btn" data-view="resolve" aria-pressed="false">
+          RE-SOLVE QUEUE
+        </button>
+      </div>
+
+      <div class="save-actions">
+        <button type="button" id="export-json-btn" class="pixel-btn">EXPORT SAVE</button>
+        <label for="import-json-input" class="pixel-btn file-btn">
+          IMPORT SAVE
+          <input type="file" id="import-json-input" accept="application/json" class="visually-hidden" />
+        </label>
+        <button type="button" id="export-csv-btn" class="pixel-btn">EXPORT CSV</button>
+        <button type="button" id="reset-save-btn" class="pixel-btn pixel-btn-danger">RESET</button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="arcade-main">
+    <section id="cards-view" aria-labelledby="cards-heading">
+      <div class="section-bar">
+        <h2 id="cards-heading">SELECT A DUNGEON (TOPIC)</h2>
+        <div class="inline-field">
+          <label for="card-search-input">FILTER TOPIC / PROBLEM</label>
+          <input
+            id="card-search-input"
+            type="search"
+            placeholder="Filter topic, #, or title..."
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <div id="topic-cards-grid" class="topic-cards-grid"></div>
+    </section>
+
+    <section id="global-table-view" hidden aria-labelledby="global-table-heading">
+      <div class="section-bar">
+        <h2 id="global-table-heading">GLOBAL BOSS ROSTER</h2>
+        <div class="filters-row">
+          <div class="inline-field">
+            <label for="global-topic-filter">TOPIC</label>
+            <select id="global-topic-filter">
+              <option value="ALL">All 12 Topics</option>
+            </select>
+          </div>
+          <div class="inline-field">
+            <label for="global-tier-filter">TIER</label>
+            <select id="global-tier-filter">
+              <option value="ALL">All Tiers</option>
+              <option value="Tier 0 (Classic)">Tier 0 (Classic)</option>
+              <option value="Tier 1 (1100-1500)">Tier 1 (1100-1500)</option>
+              <option value="Tier 2 (1500-1750)">Tier 2 (1500-1750)</option>
+              <option value="Tier 3 (1750-1970)">Tier 3 (1750-1970)</option>
+              <option value="Tier 4 (1970-2250)">Tier 4 (1970-2250)</option>
+              <option value="Tier 5 (2250+)">Tier 5 (2250+)</option>
+            </select>
+          </div>
+          <div class="inline-field">
+            <label for="global-status-filter">STATUS</label>
+            <select id="global-status-filter">
+              <option value="ALL">All Statuses</option>
+              <option value="Todo">Todo</option>
+              <option value="Solved">Solved</option>
+              <option value="Needed Hint">Needed Hint</option>
+              <option value="Re-solve">Re-solve</option>
+            </select>
+          </div>
+          <div class="inline-field">
+            <label for="global-search-input">SEARCH</label>
+            <input
+              id="global-search-input"
+              type="search"
+              placeholder="#, title, or tag..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div
+        tabindex="0"
+        role="region"
+        aria-labelledby="global-table-heading"
+        class="table-wrapper"
+      >
+        <table class="quest-table" id="global-quest-table">
+          <caption class="visually-hidden">All filtered DSA problems ordered by Elo rating</caption>
+          <thead>
+            <tr>
+              <th scope="col">Done</th>
+              <th scope="col">Elo</th>
+              <th scope="col">Topic</th>
+              <th scope="col">Problem</th>
+              <th scope="col">Pattern</th>
+              <th scope="col">Status</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Link</th>
+            </tr>
+          </thead>
+          <tbody id="global-quest-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination-bar" id="global-pagination"></div>
+    </section>
+  </main>
+
+  <dialog id="quest-dialog" class="pixel-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow" id="dialog-topic-meta">DUNGEON LOG</p>
+          <h2 id="dialog-title">Topic Name</h2>
+        </div>
+        <button type="button" id="close-dialog-btn" class="pixel-btn pixel-btn-danger">
+          ✕ CLOSE [ESC]
+        </button>
+      </div>
+
+      <div class="dialog-progress-strip">
+        <span id="dialog-progress-text" class="hud-value">0 / 0 CLEARED</span>
+        <div class="pixel-progress" aria-hidden="true">
+          <div class="pixel-progress-fill" id="dialog-progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="dialog-filters">
+        <div class="tier-pills" id="dialog-tier-pills" role="group" aria-label="Filter by Elo Tier">
+          <button type="button" class="pixel-btn is-active" data-tier="ALL" aria-pressed="true">ALL</button>
+          <button type="button" class="pixel-btn" data-tier="Tier 0 (Classic)" aria-pressed="false">T0 CLASSIC</button>
+          <button type="button" class="pixel-btn" data-tier="Tier 1 (1100-1500)" aria-pressed="false">T1 1100+</button>
+          <button type="button" class="pixel-btn" data-tier="Tier 2 (1500-1750)" aria-pressed="false">T2 1500+</button>
+          <button type="button" class="pixel-btn" data-tier="Tier 3 (1750-1970)" aria-pressed="false">T3 1750+</button>
+          <button type="button" class="pixel-btn" data-tier="Tier 4 (1970-2250)" aria-pressed="false">T4 1970+</button>
+          <button type="button" class="pixel-btn" data-tier="Tier 5 (2250+)" aria-pressed="false">T5 2250+</button>
+        </div>
+
+        <div class="filters-row">
+          <div class="inline-field">
+            <label for="dialog-status-filter">STATUS</label>
+            <select id="dialog-status-filter">
+              <option value="ALL">All Statuses</option>
+              <option value="Todo">Todo</option>
+              <option value="Solved">Solved</option>
+              <option value="Needed Hint">Needed Hint</option>
+              <option value="Re-solve">Re-solve</option>
+            </select>
+          </div>
+          <div class="inline-field">
+            <label for="dialog-search-input">SEARCH</label>
+            <input
+              id="dialog-search-input"
+              type="search"
+              placeholder="#, title, or pattern..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div
+        tabindex="0"
+        role="region"
+        aria-labelledby="dialog-title"
+        class="table-wrapper dialog-table-wrapper"
+      >
+        <table class="quest-table" id="dialog-quest-table">
+          <caption class="visually-hidden">Problems in selected topic ordered from lowest to highest Elo</caption>
+          <thead>
+            <tr>
+              <th scope="col">Done</th>
+              <th scope="col">#</th>
+              <th scope="col">Elo</th>
+              <th scope="col">Step</th>
+              <th scope="col">Problem</th>
+              <th scope="col">Pattern</th>
+              <th scope="col">Status</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Play</th>
+            </tr>
+          </thead>
+          <tbody id="dialog-quest-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="arcade-footer">
+    <p>
+      DSA SPEEDRUN QUEST • Progress saved locally in browser <code>localStorage</code> • Export JSON anytime to back up across devices.
+    </p>
+  </footer>
+
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
