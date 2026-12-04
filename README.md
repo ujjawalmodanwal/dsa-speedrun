@@ -1,5 +1,7 @@
 # DSA Speedrun CLI + Chrome Extension Bridge
 
+> **Live 8-Bit DSA Quest Tracker:** **[https://ujjawalmodanwal.github.io/dsa-speedrun/](https://ujjawalmodanwal.github.io/dsa-speedrun/)** *(1,195 Elo-graded LeetCode problems across 12 topics — open to track your own progress in-browser)*
+
 A local-first, terminal-based **DSA Speedrun CLI** for timed technical interview preparation. Select a topic (e.g. `sliding-window`, `dynamic-programming`, `trees`), launch a multi-split run (`Warmup -> Core -> Stretch`), test solutions locally in an isolated Python sandbox, and capture official LeetCode verdicts passively through a Manifest V3 Chrome extension bridge.
 
 ## Architecture
@@ -74,12 +76,13 @@ Other CLI commands:
 | `Ctrl+Q` | Save state, abandon active run if incomplete, stop bridge server, and quit |
 | `F5` | Retry challenge fetch if the Chrome extension connection/fetch timed out |
 
-## 8-Bit Web Quest Tracker (GitHub Pages Ready)
+## 8-Bit Web Quest Tracker (GitHub Pages)
 
-An interactive retro 8-bit frontend tracker for all **1,195 problems across 12 interview topics** lives in [docs/](file:///Users/ujjawalm/dsa-speedrun/docs/index.html) (backed by [dp_elo_ladder.csv](file:///Users/ujjawalm/dsa-speedrun/dp_elo_ladder.csv)):
+- **Live Tracker:** **[https://ujjawalmodanwal.github.io/dsa-speedrun/](https://ujjawalmodanwal.github.io/dsa-speedrun/)**
+- **Source & Sheet:** [docs/index.html](docs/index.html) and [dp_elo_ladder.csv](dp_elo_ladder.csv) (**1,195 problems across 12 interview topics**)
 
-- **Local preview:** open [docs/index.html](file:///Users/ujjawalm/dsa-speedrun/docs/index.html) directly in a browser or serve `docs/` (`python3 -m http.server -d docs 8080`).
-- **Publish on GitHub Pages:** push the repo to GitHub, go to **Settings → Pages → Build and deployment**, set **Source = Deploy from a branch**, select **`main` / `/docs`**, and save. Anyone visiting your GitHub Pages URL gets their own interactive tracker saved in their browser's `localStorage` with JSON/CSV export & import.
+- **Local preview:** open [docs/index.html](docs/index.html) directly in a browser or serve `docs/` (`python3 -m http.server -d docs 8080`).
+- **Enable GitHub Pages:** push `main` to `ujjawalmodanwal/dsa-speedrun`, open **Settings → Pages → Build and deployment**, set **Source = Deploy from a branch**, select **`main` / `/docs`**, and save. Anyone visiting your GitHub Pages URL gets their own interactive tracker saved in their browser's `localStorage` with JSON/CSV export & import.
 
 ## Verification
 
