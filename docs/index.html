@@ -4,70 +4,75 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
-  <title>DSA Speedrun Quest | 8-Bit Elo Interview Tracker</title>
+  <title>Shadow &amp; Web | 8-Bit DSA Story Quest</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
-  <div id="crt-overlay" class="crt-overlay" aria-hidden="true"></div>
 
   <header class="arcade-header">
     <div class="header-inner">
       <div class="brand-block">
         <div class="pixel-emblem" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="40" height="40" aria-hidden="true">
-            <rect x="2" y="1" width="12" height="2" fill="#ffd166" />
-            <rect x="1" y="3" width="14" height="10" fill="#1b2340" />
-            <rect x="3" y="5" width="4" height="2" fill="#38d9a9" />
-            <rect x="9" y="5" width="4" height="2" fill="#38d9a9" />
-            <rect x="6" y="8" width="4" height="3" fill="#4cc9f0" />
-            <rect x="3" y="12" width="10" height="2" fill="#ff5c7c" />
+          <svg viewBox="0 0 16 16" width="42" height="42" aria-hidden="true">
+            <rect x="2" y="2" width="2" height="3" fill="#f0b949" />
+            <rect x="12" y="2" width="2" height="3" fill="#f0b949" />
+            <rect x="3" y="4" width="10" height="8" fill="#1c2333" />
+            <rect x="2" y="5" width="12" height="6" fill="none" stroke="#f0b949" stroke-width="1" />
+            <rect x="4" y="6" width="3" height="2" fill="#edf1f7" />
+            <rect x="9" y="6" width="3" height="2" fill="#edf1f7" />
+            <rect x="6" y="10" width="4" height="2" fill="#e04f5f" />
+            <rect x="7" y="12" width="2" height="2" fill="#e04f5f" />
           </svg>
         </div>
         <div>
-          <p class="eyebrow">INSERT COIN // INTERVIEW &amp; OA GRIND</p>
-          <h1>DSA SPEEDRUN QUEST</h1>
-          <p class="subtitle">1,195 LeetCode Bosses • Sorted Low → High Zerotrac Elo</p>
+          <p class="eyebrow">METRO-GOTHAM ARCHIVES // ACT CAMPAIGN</p>
+          <h1>SHADOW &amp; WEB: DSA QUEST</h1>
+          <p class="subtitle">Clean 8-bit interview progression across 1,195 LeetCode missions</p>
         </div>
       </div>
 
       <div class="header-controls">
-        <button type="button" id="next-quest-btn" class="pixel-btn pixel-btn-gold">
-          ★ NEXT QUEST
+        <button type="button" id="next-quest-btn" class="pixel-btn pixel-btn-primary">
+          ★ NEXT MISSION
         </button>
-        <button
-          type="button"
-          id="theme-toggle-btn"
-          class="pixel-btn"
-          aria-pressed="false"
-        >
-          ☀ DAY MODE
+        <button type="button" id="story-log-btn" class="pixel-btn">
+          STORY LOG
         </button>
-        <button
-          type="button"
-          id="crt-toggle-btn"
-          class="pixel-btn"
-          aria-pressed="true"
-        >
-          CRT: ON
+        <button type="button" id="theme-toggle-btn" class="pixel-btn" aria-pressed="false">
+          DAY MODE
         </button>
       </div>
     </div>
 
+    <section class="story-banner" aria-label="Active Story Episode">
+      <div class="story-sprite-frame" id="story-sprite" aria-hidden="true"></div>
+      <div class="story-copy">
+        <div class="story-meta-row">
+          <span class="story-chapter-tag" id="story-chapter-tag">CHAPTER 01</span>
+          <span class="story-unlock-note" id="story-next-unlock">Solve 1 case to begin the patrol</span>
+        </div>
+        <h2 class="story-title" id="story-title">Nightfall Over Sector-12</h2>
+        <p class="story-text" id="story-text">
+          The Syndicate wiped the city ledger. Suit up with the Cowl &amp; Web-Shooters—clear cases in any district to restore control street by street.
+        </p>
+      </div>
+    </section>
+
     <section class="hud-bar" aria-label="Player Progress Summary">
       <div class="hud-stat">
-        <span class="hud-label">QUESTS CLEARED</span>
+        <span class="hud-label">CASES SOLVED</span>
         <span class="hud-value" id="hud-solved">0 / 1,195</span>
       </div>
       <div class="hud-stat hud-xp-block">
         <div class="hud-xp-top">
-          <span class="hud-label">GLOBAL XP</span>
+          <span class="hud-label">CITY CONTROL</span>
           <span class="hud-value" id="hud-pct">0.0%</span>
         </div>
         <div
@@ -83,11 +88,11 @@
         </div>
       </div>
       <div class="hud-stat">
-        <span class="hud-label">PLAYER RANK / PEAK ELO</span>
-        <span class="hud-value" id="hud-rank">LVL 1 • ELO 0</span>
+        <span class="hud-label">VIGILANTE RANK</span>
+        <span class="hud-value" id="hud-rank">ROOKIE • PEAK 0</span>
       </div>
       <div class="hud-stat">
-        <span class="hud-label">STREAK / RE-SOLVE</span>
+        <span class="hud-label">STREAK &amp; RE-SOLVE</span>
         <span class="hud-value" id="hud-streak">0d • 0 QUEUED</span>
       </div>
     </section>
@@ -95,10 +100,10 @@
     <nav class="toolbar" aria-label="View and Data Controls">
       <div class="view-tabs" role="group" aria-label="View mode">
         <button type="button" class="pixel-btn is-active" data-view="cards" aria-pressed="true">
-          TOPIC CARDS (12)
+          DISTRICTS (12)
         </button>
         <button type="button" class="pixel-btn" data-view="all" aria-pressed="false">
-          ALL BOSSES (BY ELO)
+          ALL MISSIONS (BY ELO)
         </button>
         <button type="button" class="pixel-btn" data-view="resolve" aria-pressed="false">
           RE-SOLVE QUEUE
@@ -120,13 +125,13 @@
   <main id="main-content" tabindex="-1" class="arcade-main">
     <section id="cards-view" aria-labelledby="cards-heading">
       <div class="section-bar">
-        <h2 id="cards-heading">SELECT A DUNGEON (TOPIC)</h2>
+        <h2 id="cards-heading">CITY DISTRICTS</h2>
         <div class="inline-field">
-          <label for="card-search-input">FILTER TOPIC / PROBLEM</label>
+          <label for="card-search-input">FILTER DISTRICT OR PROBLEM</label>
           <input
             id="card-search-input"
             type="search"
-            placeholder="Filter topic, #, or title..."
+            placeholder="Search district, #, or title..."
             autocomplete="off"
           />
         </div>
@@ -137,12 +142,12 @@
 
     <section id="global-table-view" hidden aria-labelledby="global-table-heading">
       <div class="section-bar">
-        <h2 id="global-table-heading">GLOBAL BOSS ROSTER</h2>
+        <h2 id="global-table-heading">ALL MISSIONS (SORTED BY ELO)</h2>
         <div class="filters-row">
           <div class="inline-field">
-            <label for="global-topic-filter">TOPIC</label>
+            <label for="global-topic-filter">DISTRICT</label>
             <select id="global-topic-filter">
-              <option value="ALL">All 12 Topics</option>
+              <option value="ALL">All 12 Districts</option>
             </select>
           </div>
           <div class="inline-field">
@@ -150,10 +155,10 @@
             <select id="global-tier-filter">
               <option value="ALL">All Tiers</option>
               <option value="Tier 0 (Classic)">Tier 0 (Classic)</option>
-              <option value="Tier 1 (1100-1500)">Tier 1 (1100-1500)</option>
-              <option value="Tier 2 (1500-1750)">Tier 2 (1500-1750)</option>
-              <option value="Tier 3 (1750-1970)">Tier 3 (1750-1970)</option>
-              <option value="Tier 4 (1970-2250)">Tier 4 (1970-2250)</option>
+              <option value="Tier 1 (1100-1500)">Tier 1 (1100–1500)</option>
+              <option value="Tier 2 (1500-1750)">Tier 2 (1500–1750)</option>
+              <option value="Tier 3 (1750-1970)">Tier 3 (1750–1970)</option>
+              <option value="Tier 4 (1970-2250)">Tier 4 (1970–2250)</option>
               <option value="Tier 5 (2250+)">Tier 5 (2250+)</option>
             </select>
           </div>
@@ -186,7 +191,7 @@
         class="table-wrapper"
       >
         <table class="quest-table" id="global-quest-table">
-          <caption class="visually-hidden">All filtered DSA problems ordered by Elo rating</caption>
+          <caption class="visually-hidden">All filtered DSA missions ordered by Elo rating</caption>
           <thead>
             <tr>
               <th scope="col">Done</th>
@@ -210,13 +215,15 @@
     <div class="dialog-shell">
       <div class="dialog-header">
         <div>
-          <p class="eyebrow" id="dialog-topic-meta">DUNGEON LOG</p>
+          <p class="eyebrow" id="dialog-topic-meta">MISSION DOSSIER</p>
           <h2 id="dialog-title">Topic Name</h2>
         </div>
         <button type="button" id="close-dialog-btn" class="pixel-btn pixel-btn-danger">
           ✕ CLOSE [ESC]
         </button>
       </div>
+
+      <div class="dialog-story-strip" id="dialog-story-strip"></div>
 
       <div class="dialog-progress-strip">
         <span id="dialog-progress-text" class="hud-value">0 / 0 CLEARED</span>
@@ -252,7 +259,7 @@
             <input
               id="dialog-search-input"
               type="search"
-              placeholder="#, title, or pattern..."
+              placeholder="#, title, or tag..."
               autocomplete="off"
             />
           </div>
@@ -277,7 +284,7 @@
               <th scope="col">Pattern</th>
               <th scope="col">Status</th>
               <th scope="col">Notes</th>
-              <th scope="col">Play</th>
+              <th scope="col">Solve</th>
             </tr>
           </thead>
           <tbody id="dialog-quest-tbody"></tbody>
@@ -286,9 +293,24 @@
     </div>
   </dialog>
 
+  <dialog id="story-dialog" class="pixel-dialog" closedby="any" aria-labelledby="story-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">METRO-GOTHAM CAMPAIGN CHRONICLE</p>
+          <h2 id="story-dialog-title">STORY CHAPTERS &amp; GADGETS</h2>
+        </div>
+        <button type="button" id="close-story-dialog-btn" class="pixel-btn pixel-btn-danger">
+          ✕ CLOSE [ESC]
+        </button>
+      </div>
+      <div id="story-chapters-list" class="story-chapters-list"></div>
+    </div>
+  </dialog>
+
   <footer class="arcade-footer">
     <p>
-      DSA SPEEDRUN QUEST • Progress saved locally in browser <code>localStorage</code> • Export JSON anytime to back up across devices.
+      SHADOW &amp; WEB: DSA QUEST • Progress saved locally in browser <code>localStorage</code> • Export JSON anytime to back up across devices.
     </p>
   </footer>
 

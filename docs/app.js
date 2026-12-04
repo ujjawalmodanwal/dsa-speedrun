@@ -5,19 +5,158 @@
   const PAGE_SIZE = 80;
   const STATUS_OPTIONS = ['Todo', 'Solved', 'Needed Hint', 'Re-solve'];
 
-  const TOPIC_ICONS = {
-    'Arrays Hashing & Prefix Sum': '<rect x="2" y="3" width="12" height="3" fill="#4cc9f0"/><rect x="2" y="7" width="12" height="3" fill="#ffd166"/><rect x="2" y="11" width="8" height="3" fill="#38d9a9"/>',
-    'Two Pointers': '<polygon points="2,8 6,4 6,12" fill="#38d9a9"/><polygon points="14,8 10,4 10,12" fill="#ff5c7c"/><rect x="6" y="7" width="4" height="2" fill="#ffd166"/>',
-    'Sliding Window': '<rect x="1" y="4" width="14" height="8" fill="none" stroke="#4cc9f0" stroke-width="2"/><rect x="5" y="6" width="6" height="4" fill="#ffd166"/>',
-    'Binary Search': '<circle cx="6" cy="6" r="4" fill="none" stroke="#ffd166" stroke-width="2"/><rect x="9" y="9" width="5" height="2" fill="#4cc9f0"/>',
-    'Stack & Monotonic Stack': '<rect x="3" y="11" width="10" height="3" fill="#ff5c7c"/><rect x="3" y="7" width="10" height="3" fill="#ffd166"/><rect x="3" y="3" width="10" height="3" fill="#38d9a9"/>',
-    'Linked List & Design': '<rect x="1" y="6" width="4" height="4" fill="#4cc9f0"/><rect x="5" y="7" width="2" height="2" fill="#ffd166"/><rect x="7" y="6" width="4" height="4" fill="#38d9a9"/><rect x="11" y="7" width="2" height="2" fill="#ffd166"/><rect x="13" y="6" width="2" height="4" fill="#ff5c7c"/>',
-    'Trees & BST': '<rect x="6" y="2" width="4" height="3" fill="#38d9a9"/><rect x="2" y="7" width="4" height="3" fill="#4cc9f0"/><rect x="10" y="7" width="4" height="3" fill="#4cc9f0"/><rect x="5" y="11" width="6" height="3" fill="#ffd166"/>',
-    'Heaps & Intervals': '<polygon points="8,2 14,13 2,13" fill="#ffd166"/><rect x="5" y="9" width="6" height="2" fill="#151b2e"/>',
-    'Greedy': '<rect x="3" y="4" width="10" height="8" fill="#ffd166"/><rect x="5" y="2" width="6" height="2" fill="#ff5c7c"/><rect x="7" y="7" width="2" height="3" fill="#151b2e"/>',
-    'Graphs (BFS DFS Topo DSU Dijkstra)': '<circle cx="4" cy="4" r="2" fill="#38d9a9"/><circle cx="12" cy="4" r="2" fill="#4cc9f0"/><circle cx="8" cy="12" r="2" fill="#ff5c7c"/><line x1="4" y1="4" x2="12" y2="4" stroke="#ffd166" stroke-width="1.5"/><line x1="4" y1="4" x2="8" y2="12" stroke="#ffd166" stroke-width="1.5"/><line x1="12" y1="4" x2="8" y2="12" stroke="#ffd166" stroke-width="1.5"/>',
-    'Backtracking Tries & Bit Manipulation': '<rect x="2" y="2" width="3" height="3" fill="#c084fc"/><rect x="6" y="6" width="3" height="3" fill="#38d9a9"/><rect x="11" y="2" width="3" height="3" fill="#4cc9f0"/><rect x="6" y="11" width="4" height="3" fill="#ffd166"/>',
-    'Dynamic Programming': '<rect x="2" y="2" width="5" height="5" fill="#4cc9f0"/><rect x="9" y="2" width="5" height="5" fill="#ffd166"/><rect x="2" y="9" width="5" height="5" fill="#38d9a9"/><rect x="9" y="9" width="5" height="5" fill="#ff5c7c"/>',
+  // Clean 2-tone pixel iconography matching our coherent noir + amber/crimson palette
+  const TOPIC_LORE = {
+    'Arrays Hashing & Prefix Sum': {
+      sector: 'Sector 01 · The Vault Ledger',
+      brief: 'Syndicate accountants hid dirty transactions inside prefix hashes. Rebuild the index trail.',
+      icon: '<rect x="2" y="3" width="12" height="2" fill="#edf1f7"/><rect x="2" y="7" width="12" height="2" fill="#f0b949"/><rect x="2" y="11" width="8" height="2" fill="#edf1f7"/>',
+    },
+    'Two Pointers': {
+      sector: 'Sector 02 · Twin Bridges',
+      brief: 'Close in from both ends of the suspension cables before the getaway convoy escapes.',
+      icon: '<polygon points="2,8 6,4 6,12" fill="#edf1f7"/><polygon points="14,8 10,4 10,12" fill="#f0b949"/><rect x="6" y="7" width="4" height="2" fill="#e04f5f"/>',
+    },
+    'Sliding Window': {
+      sector: 'Sector 03 · Rooftop Skyline',
+      brief: 'Swing across the skyline scanning narrow radio windows for encrypted distress signals.',
+      icon: '<rect x="1" y="4" width="14" height="8" fill="none" stroke="#edf1f7" stroke-width="1.8"/><rect x="5" y="6" width="6" height="4" fill="#f0b949"/>',
+    },
+    'Binary Search': {
+      sector: 'Sector 04 · Old Clocktower',
+      brief: 'Halve the search radius across the skyline to lock onto the sniper’s exact rooftop.',
+      icon: '<circle cx="6" cy="6" r="4" fill="none" stroke="#edf1f7" stroke-width="1.8"/><rect x="9" y="9" width="5" height="2" fill="#f0b949"/>',
+    },
+    'Stack & Monotonic Stack': {
+      sector: 'Sector 05 · Iron Foundry',
+      brief: 'Stabilize collapsing steel cranes and track the tallest towers blocking the skyline.',
+      icon: '<rect x="3" y="11" width="10" height="2.5" fill="#edf1f7"/><rect x="3" y="7" width="10" height="2.5" fill="#f0b949"/><rect x="3" y="3" width="10" height="2.5" fill="#edf1f7"/>',
+    },
+    'Linked List & Design': {
+      sector: 'Sector 06 · Underground Rail',
+      brief: 'Rewire severed subway cars and rebuild the Watchtower LRU dispatch cache.',
+      icon: '<rect x="1" y="6" width="4" height="4" fill="#edf1f7"/><rect x="5" y="7" width="2" height="2" fill="#f0b949"/><rect x="7" y="6" width="4" height="4" fill="#edf1f7"/><rect x="11" y="7" width="2" height="2" fill="#f0b949"/><rect x="13" y="6" width="2" height="4" fill="#e04f5f"/>',
+    },
+    'Trees & BST': {
+      sector: 'Sector 07 · Canopy Mainframe',
+      brief: 'Traverse the corporate server hierarchy and isolate rogue nodes from root to leaf.',
+      icon: '<rect x="6" y="2" width="4" height="3" fill="#f0b949"/><rect x="2" y="7" width="4" height="3" fill="#edf1f7"/><rect x="10" y="7" width="4" height="3" fill="#edf1f7"/><rect x="5" y="11" width="6" height="3" fill="#edf1f7"/>',
+    },
+    'Heaps & Intervals': {
+      sector: 'Sector 08 · Dispatch HQ',
+      brief: 'Triage overlapping 911 calls and intercept the highest-threat targets first.',
+      icon: '<polygon points="8,2 14,13 2,13" fill="#f0b949"/><rect x="5" y="9" width="6" height="2" fill="#141925"/>',
+    },
+    'Greedy': {
+      sector: 'Sector 09 · Black Market Docks',
+      brief: 'Make split-second tactical calls at the harbor before cargo ships leave port.',
+      icon: '<rect x="3" y="5" width="10" height="7" fill="#edf1f7"/><rect x="5" y="3" width="6" height="2" fill="#f0b949"/><rect x="7" y="7" width="2" height="3" fill="#e04f5f"/>',
+    },
+    'Graphs (BFS DFS Topo DSU Dijkstra)': {
+      sector: 'Sector 10 · Subway Power Grid',
+      brief: 'Trace shortest escape routes, break cycles, and restore power across flooded tunnels.',
+      icon: '<circle cx="4" cy="4" r="2" fill="#edf1f7"/><circle cx="12" cy="4" r="2" fill="#edf1f7"/><circle cx="8" cy="12" r="2" fill="#e04f5f"/><line x1="4" y1="4" x2="12" y2="4" stroke="#f0b949" stroke-width="1.5"/><line x1="4" y1="4" x2="8" y2="12" stroke="#f0b949" stroke-width="1.5"/><line x1="12" y1="4" x2="8" y2="12" stroke="#f0b949" stroke-width="1.5"/>',
+    },
+    'Backtracking Tries & Bit Manipulation': {
+      sector: 'Sector 11 · Cipher Vault',
+      brief: 'Crack bitwise XOR locks and brute-force the mastermind’s biometric trie.',
+      icon: '<rect x="2" y="2" width="3" height="3" fill="#edf1f7"/><rect x="6" y="6" width="4" height="3" fill="#f0b949"/><rect x="11" y="2" width="3" height="3" fill="#edf1f7"/><rect x="6" y="11" width="4" height="3" fill="#e04f5f"/>',
+    },
+    'Dynamic Programming': {
+      sector: 'Sector 12 · The Citadel Endgame',
+      brief: 'Outthink the final Syndicate AI across every possible timeline and optimal state.',
+      icon: '<rect x="2" y="2" width="5" height="5" fill="#edf1f7"/><rect x="9" y="2" width="5" height="5" fill="#f0b949"/><rect x="2" y="9" width="5" height="5" fill="#f0b949"/><rect x="9" y="9" width="5" height="5" fill="#e04f5f"/>',
+    },
+  };
+
+  // Story progression milestones (unlock automatically as total solved climbs)
+  const STORY_CHAPTERS = [
+    {
+      need: 0,
+      tag: 'CHAPTER 01 · NIGHTFALL',
+      rank: 'ROOKIE PATROL',
+      title: 'Nightfall Over Metro-Gotham',
+      text: 'The Syndicate wiped the city’s core algorithms. Suit up with the Cowl & Web-Shooters—every problem cleared restores one block of the grid.',
+      sprite: 'cowl',
+    },
+    {
+      need: 1,
+      tag: 'CHAPTER 02 · FIRST SIGNAL',
+      rank: 'STREET SCOUT',
+      title: 'Web-Shooters Armed',
+      text: 'First case cracked. A faint encrypted beacon pulses from the Vault Ledger—keep clearing Tier 0 & Tier 1 warmups to trace the signal.',
+      sprite: 'web',
+    },
+    {
+      need: 5,
+      tag: 'CHAPTER 03 · ROOFTOP RUN',
+      rank: 'ROOFTOP WATCHER',
+      title: 'Eyes on the Skyline',
+      text: 'Five Syndicate scouts intercepted. Using Sliding Window sweeps and Two-Pointer traps, you shut down their relay across Twin Bridges.',
+      sprite: 'web',
+    },
+    {
+      need: 15,
+      tag: 'CHAPTER 04 · CLOCKTOWER CLUE',
+      rank: 'DARK DETECTIVE',
+      title: 'Signal Triangulated',
+      text: 'Fifteen cases solved! Your Binary Visor locks onto the Syndicate’s underground rail line. Expect tougher Medium puzzles from here.',
+      sprite: 'cowl',
+    },
+    {
+      need: 30,
+      tag: 'CHAPTER 05 · IRON FOUNDRY',
+      rank: 'SHADOW TRACKER',
+      title: 'Break-In at the Foundry',
+      text: 'Thirty missions cleared. You dismantled the Iron Foundry’s monotonic defense grid—now the Syndicate lieutenant knows you’re coming.',
+      sprite: 'duo',
+    },
+    {
+      need: 60,
+      tag: 'CHAPTER 06 · SUBWAY BLACKOUT',
+      rank: 'CITY GUARDIAN',
+      title: 'Power Grid Restored',
+      text: 'Sixty cases solved! Graph traversal and Shortest Path routing restored power to the subway. The path to Tier 3 OAs is wide open.',
+      sprite: 'cowl',
+    },
+    {
+      need: 100,
+      tag: 'CHAPTER 07 · CIPHER BREACH',
+      rank: 'APEX VIGILANTE',
+      title: '100 Cases: Inside the Vault',
+      text: 'Triple digits! With 100 cases closed, the Cipher Lab’s XOR locks shatter. Only the toughest DP & Hard defenses remain ahead.',
+      sprite: 'duo',
+    },
+    {
+      need: 200,
+      tag: 'CHAPTER 08 · TOWER SIEGE',
+      rank: 'MASTER DETECTIVE',
+      title: 'Storming the Citadel',
+      text: '200 missions cleared! You are operating at D. E. Shaw OA speed—cutting through Tier 3 problems with cold precision.',
+      sprite: 'web',
+    },
+    {
+      need: 350,
+      tag: 'CHAPTER 09 · BOSS GAUNTLET',
+      rank: 'PHANTOM SLINGER',
+      title: 'Syndicate Captains Fallen',
+      text: '350 problems defeated. Every core interview pattern—from Prefix Sums to Dijkstra and Interval DP—is now muscle memory.',
+      sprite: 'duo',
+    },
+    {
+      need: 600,
+      tag: 'CHAPTER 10 · ENDGAME',
+      rank: 'NIGHTFALL LEGEND',
+      title: 'Dawn Over Metro-Gotham',
+      text: '600+ bosses cleared! The Citadel core is yours—finish the remaining high-Elo challenges to lock in absolute mastery.',
+      sprite: 'duo',
+    },
+  ];
+
+  const STORY_SPRITES = {
+    cowl: '<svg viewBox="0 0 16 16" width="44" height="44" aria-hidden="true"><rect x="3" y="2" width="2" height="4" fill="#f0b949"/><rect x="11" y="2" width="2" height="4" fill="#f0b949"/><rect x="3" y="5" width="10" height="8" fill="#edf1f7"/><rect x="5" y="7" width="2" height="2" fill="#0c0f16"/><rect x="9" y="7" width="2" height="2" fill="#0c0f16"/><rect x="5" y="11" width="6" height="2" fill="#f0b949"/></svg>',
+    web: '<svg viewBox="0 0 16 16" width="44" height="44" aria-hidden="true"><rect x="3" y="3" width="10" height="10" fill="#e04f5f"/><rect x="4" y="6" width="3" height="3" fill="#edf1f7"/><rect x="9" y="6" width="3" height="3" fill="#edf1f7"/><rect x="2" y="1" width="12" height="1" fill="#f0b949"/><rect x="7" y="1" width="2" height="3" fill="#f0b949"/></svg>',
+    duo: '<svg viewBox="0 0 16 16" width="44" height="44" aria-hidden="true"><rect x="1" y="3" width="6" height="10" fill="#1c2333" stroke="#f0b949" stroke-width="1"/><rect x="2" y="6" width="4" height="2" fill="#edf1f7"/><rect x="9" y="3" width="6" height="10" fill="#e04f5f"/><rect x="10" y="6" width="4" height="2" fill="#edf1f7"/><rect x="7" y="12" width="2" height="2" fill="#f0b949"/></svg>',
   };
 
   const problems = Array.isArray(window.DSA_PROBLEMS) ? window.DSA_PROBLEMS : [];
@@ -36,7 +175,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        return { progress: {}, streakDays: 0, lastActiveDate: null, theme: 'dark', crt: true };
+        return { progress: {}, streakDays: 0, lastActiveDate: null, theme: 'dark' };
       }
       const parsed = JSON.parse(raw);
       return {
@@ -44,10 +183,9 @@
         streakDays: Number(parsed.streakDays) || 0,
         lastActiveDate: parsed.lastActiveDate || null,
         theme: parsed.theme === 'light' ? 'light' : 'dark',
-        crt: parsed.crt !== false,
       };
     } catch {
-      return { progress: {}, streakDays: 0, lastActiveDate: null, theme: 'dark', crt: true };
+      return { progress: {}, streakDays: 0, lastActiveDate: null, theme: 'dark' };
     }
   }
 
@@ -114,22 +252,32 @@
   const globalProgress = document.getElementById('global-progress');
   const globalProgressFill = document.getElementById('global-progress-fill');
 
+  const storySprite = document.getElementById('story-sprite');
+  const storyChapterTag = document.getElementById('story-chapter-tag');
+  const storyNextUnlock = document.getElementById('story-next-unlock');
+  const storyTitle = document.getElementById('story-title');
+  const storyText = document.getElementById('story-text');
+
   const themeToggleBtn = document.getElementById('theme-toggle-btn');
-  const crtToggleBtn = document.getElementById('crt-toggle-btn');
-  const crtOverlay = document.getElementById('crt-overlay');
   const nextQuestBtn = document.getElementById('next-quest-btn');
+  const storyLogBtn = document.getElementById('story-log-btn');
   const srAnnouncer = document.getElementById('sr-announcer');
 
   const dialog = document.getElementById('quest-dialog');
   const closeDialogBtn = document.getElementById('close-dialog-btn');
   const dialogTopicMeta = document.getElementById('dialog-topic-meta');
   const dialogTitle = document.getElementById('dialog-title');
+  const dialogStoryStrip = document.getElementById('dialog-story-strip');
   const dialogProgressText = document.getElementById('dialog-progress-text');
   const dialogProgressFill = document.getElementById('dialog-progress-fill');
   const dialogTierPills = document.getElementById('dialog-tier-pills');
   const dialogStatusFilter = document.getElementById('dialog-status-filter');
   const dialogSearchInput = document.getElementById('dialog-search-input');
   const dialogQuestTbody = document.getElementById('dialog-quest-tbody');
+
+  const storyDialog = document.getElementById('story-dialog');
+  const closeStoryDialogBtn = document.getElementById('close-story-dialog-btn');
+  const storyChaptersList = document.getElementById('story-chapters-list');
 
   const globalTopicFilter = document.getElementById('global-topic-filter');
   const globalTierFilter = document.getElementById('global-tier-filter');
@@ -152,35 +300,41 @@
     }, 30);
   }
 
-  function tierClass(tier) {
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+
+  function eloBadgeClass(tier) {
     if (tier.startsWith('Tier 0')) return 'tier-classic';
-    if (tier.startsWith('Tier 1')) return 'tier-1';
-    if (tier.startsWith('Tier 2')) return 'tier-2';
-    if (tier.startsWith('Tier 3')) return 'tier-3';
-    if (tier.startsWith('Tier 4')) return 'tier-4';
-    return 'tier-5';
+    if (tier.startsWith('Tier 4') || tier.startsWith('Tier 5')) return 'tier-boss';
+    return '';
   }
 
-  function rankForPct(pct) {
-    if (pct >= 85) return { label: 'MASTER', cls: 'rank-master' };
-    if (pct >= 50) return { label: 'GOLD', cls: 'rank-gold' };
-    if (pct >= 20) return { label: 'SILVER', cls: 'rank-silver' };
-    if (pct > 0) return { label: 'BRONZE', cls: 'rank-bronze' };
-    return { label: 'UNRANKED', cls: '' };
-  }
-
-  function applyThemeAndCrt() {
+  function applyTheme() {
     document.documentElement.setAttribute('data-theme', save.theme);
     const isDay = save.theme === 'light';
     themeToggleBtn.setAttribute('aria-pressed', String(isDay));
-    themeToggleBtn.textContent = isDay ? '🌙 NIGHT MODE' : '☀ DAY MODE';
-
-    crtOverlay.classList.toggle('is-off', !save.crt);
-    crtToggleBtn.setAttribute('aria-pressed', String(save.crt));
-    crtToggleBtn.textContent = save.crt ? 'CRT: ON' : 'CRT: OFF';
+    themeToggleBtn.textContent = isDay ? 'NIGHT MODE' : 'DAY MODE';
   }
 
-  function renderHud() {
+  function getStoryState(solvedCount) {
+    let activeChapter = STORY_CHAPTERS[0];
+    let nextChapter = null;
+    for (let i = 0; i < STORY_CHAPTERS.length; i += 1) {
+      if (solvedCount >= STORY_CHAPTERS[i].need) {
+        activeChapter = STORY_CHAPTERS[i];
+        nextChapter = STORY_CHAPTERS[i + 1] || null;
+      }
+    }
+    return { activeChapter, nextChapter };
+  }
+
+  function renderHudAndStory() {
     let solvedCount = 0;
     let resolveCount = 0;
     let peakElo = 0;
@@ -197,16 +351,25 @@
 
     const total = problems.length;
     const pct = total ? ((solvedCount / total) * 100).toFixed(1) : '0.0';
-    const level = Math.floor(solvedCount / 15) + 1;
+    const { activeChapter, nextChapter } = getStoryState(solvedCount);
 
     hudSolved.textContent = `${solvedCount} / ${total}`;
     hudPct.textContent = `${pct}%`;
-    hudRank.textContent = `LVL ${level} • PEAK ${peakElo ? Math.round(peakElo) : 0}`;
+    hudRank.textContent = `${activeChapter.rank} • PEAK ${peakElo ? Math.round(peakElo) : 0}`;
     hudStreak.textContent = `${save.streakDays}d • ${resolveCount} QUEUED`;
 
     globalProgress.setAttribute('aria-valuenow', String(solvedCount));
     globalProgress.setAttribute('aria-valuemax', String(total));
     globalProgressFill.style.width = `${total ? (solvedCount / total) * 100 : 0}%`;
+    globalProgressFill.classList.toggle('is-complete', solvedCount === total && total > 0);
+
+    storySprite.innerHTML = STORY_SPRITES[activeChapter.sprite] || STORY_SPRITES.cowl;
+    storyChapterTag.textContent = activeChapter.tag;
+    storyTitle.textContent = activeChapter.title;
+    storyText.textContent = activeChapter.text;
+    storyNextUnlock.textContent = nextChapter
+      ? `Next chapter in ${nextChapter.need - solvedCount} solve${nextChapter.need - solvedCount === 1 ? '' : 's'}`
+      : 'Campaign complete — City secured';
   }
 
   function renderTopicCards() {
@@ -215,8 +378,11 @@
 
     for (const topicName of topicOrder) {
       const list = problemsByTopic.get(topicName) || [];
+      const lore = TOPIC_LORE[topicName] || { sector: 'District', brief: '', icon: '' };
+
       if (query) {
-        const matchesTopic = topicName.toLowerCase().includes(query);
+        const matchesTopic =
+          topicName.toLowerCase().includes(query) || lore.sector.toLowerCase().includes(query);
         const matchesProblem = list.some(
           (p) =>
             p.title.toLowerCase().includes(query) ||
@@ -227,59 +393,61 @@
       }
 
       let solved = 0;
-      const tierStats = new Map();
       let minElo = Infinity;
       let maxElo = -Infinity;
+      let nextMission = null;
 
       for (const p of list) {
         const st = getEntry(p.id).status;
-        if (st === 'Solved') solved += 1;
+        if (st === 'Solved') {
+          solved += 1;
+        } else if (!nextMission) {
+          nextMission = p;
+        }
         if (p.elo !== null) {
           if (p.elo < minElo) minElo = p.elo;
           if (p.elo > maxElo) maxElo = p.elo;
         }
-        const shortTier = p.tier.slice(0, 6).replace(' ', '');
-        if (!tierStats.has(shortTier)) tierStats.set(shortTier, { done: 0, total: 0 });
-        const ts = tierStats.get(shortTier);
-        ts.total += 1;
-        if (st === 'Solved') ts.done += 1;
       }
 
       const pct = list.length ? Math.round((solved / list.length) * 100) : 0;
-      const rank = rankForPct(pct);
+      const badgeLabel = pct === 100 ? 'SECURED' : solved > 0 ? `${pct}%` : 'ACTIVE';
+      const badgeClass = pct === 100 ? 'rank-clear' : solved > 0 ? 'rank-active' : '';
 
       const card = document.createElement('article');
       card.className = `topic-card${pct === 100 ? ' is-complete' : ''}`;
 
-      const iconSvg = `<svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true">${TOPIC_ICONS[topicName] || ''}</svg>`;
+      const iconSvg = `<svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true">${lore.icon}</svg>`;
       const eloRangeText =
         minElo < Infinity ? `${Math.round(minElo)}–${Math.round(maxElo)}` : 'Classic';
-
-      const chipsHtml = Array.from(tierStats.entries())
-        .map(([k, v]) => `<span class="tier-chip${v.done === v.total ? ' done' : ''}">${k}: ${v.done}/${v.total}</span>`)
-        .join('');
+      const nextText = nextMission
+        ? `Next: #${nextMission.lc} ${nextMission.title}`
+        : 'All district cases closed ✓';
 
       card.innerHTML = `
         <div class="card-header">
           <div class="card-title-row">
             <span class="card-icon">${iconSvg}</span>
-            <h3>${escapeHtml(topicName)}</h3>
+            <div class="card-titles">
+              <h3>${escapeHtml(topicName)}</h3>
+              <p class="card-district-sub">${escapeHtml(lore.sector)}</p>
+            </div>
           </div>
-          <span class="rank-badge ${rank.cls}">${rank.label}</span>
+          <span class="rank-badge ${badgeClass}">${badgeLabel}</span>
         </div>
         <div class="card-meta">
           <div class="elo-line">
-            <span>ELO: <strong>${eloRangeText}</strong></span>
-            <span>${solved}/${list.length} (${pct}%)</span>
+            <span>ELO <strong>${eloRangeText}</strong></span>
+            <span><strong>${solved}</strong> / ${list.length}</span>
           </div>
           <div class="pixel-progress" aria-hidden="true">
-            <div class="pixel-progress-fill" style="width: ${pct}%"></div>
+            <div class="pixel-progress-fill${pct === 100 ? ' is-complete' : ''}" style="width: ${pct}%"></div>
           </div>
-          <div class="tier-chips">${chipsHtml}</div>
+          <p class="next-mission-line">${escapeHtml(nextText)}</p>
         </div>
         <footer class="card-footer">
           <button type="button" class="pixel-btn card-open-btn">
-            <span>ENTER DUNGEON</span>
+            <span>OPEN MISSIONS</span>
             <span aria-hidden="true">▶</span>
           </button>
         </footer>
@@ -303,7 +471,6 @@
     if (entry.status === 'Solved') tr.className = 'row-solved';
     else if (entry.status === 'Re-solve') tr.className = 'row-resolve';
 
-    // Done checkbox
     const tdDone = document.createElement('td');
     const cb = document.createElement('input');
     cb.type = 'checkbox';
@@ -329,7 +496,7 @@
 
     const tdElo = document.createElement('td');
     const eloSpan = document.createElement('span');
-    eloSpan.className = `elo-badge ${tierClass(p.tier)}`;
+    eloSpan.className = `elo-badge ${eloBadgeClass(p.tier)}`;
     eloSpan.textContent = p.elo !== null ? String(Math.round(p.elo)) : 'CLASSIC';
     tdElo.appendChild(eloSpan);
     tr.appendChild(tdElo);
@@ -397,7 +564,7 @@
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.className = 'play-link';
-    link.textContent = 'PLAY ↗';
+    link.textContent = 'SOLVE ↗';
     link.setAttribute('aria-label', `Solve ${p.lc}. ${p.title} on LeetCode`);
     tdLink.appendChild(link);
     tr.appendChild(tdLink);
@@ -412,6 +579,7 @@
     const pct = list.length ? Math.round((solved / list.length) * 100) : 0;
     dialogProgressText.textContent = `${solved} / ${list.length} CLEARED (${pct}%)`;
     dialogProgressFill.style.width = `${pct}%`;
+    dialogProgressFill.classList.toggle('is-complete', pct === 100);
   }
 
   function renderDialogTable() {
@@ -442,9 +610,12 @@
   function openTopicDialog(topicName, initialTier = 'ALL') {
     activeTopic = topicName;
     activeDialogTier = initialTier;
-    dialogTitle.textContent = topicName.toUpperCase();
     const list = problemsByTopic.get(topicName) || [];
-    dialogTopicMeta.textContent = `DUNGEON QUEST LOG • ${list.length} BOSSES`;
+    const lore = TOPIC_LORE[topicName] || { sector: 'DISTRICT LOG', brief: '' };
+
+    dialogTopicMeta.textContent = `${lore.sector.toUpperCase()} • ${list.length} CASES`;
+    dialogTitle.textContent = topicName.toUpperCase();
+    dialogStoryStrip.textContent = lore.brief;
     dialogStatusFilter.value = 'ALL';
     dialogSearchInput.value = '';
 
@@ -460,6 +631,31 @@
     }
   }
 
+  function renderStoryLogDialog() {
+    let solvedCount = 0;
+    for (const p of problems) {
+      if (getEntry(p.id).status === 'Solved') solvedCount += 1;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const ch of STORY_CHAPTERS) {
+      const unlocked = solvedCount >= ch.need;
+      const remaining = Math.max(0, ch.need - solvedCount);
+      const card = document.createElement('article');
+      card.className = `story-chapter-card ${unlocked ? 'is-unlocked' : 'is-locked'}`;
+      card.innerHTML = `
+        <header>
+          <span>${escapeHtml(ch.tag)}</span>
+          <span>${unlocked ? 'UNLOCKED' : `LOCKED (${ch.need} ${ch.need === 1 ? 'SOLVE' : 'SOLVES'})`}</span>
+        </header>
+        <h3>${unlocked ? escapeHtml(ch.title) : '??? [CLASSIFIED TRANSMISSION]'}</h3>
+        <p>${unlocked ? escapeHtml(ch.text) : `Clear ${remaining} more ${remaining === 1 ? 'problem' : 'problems'} to decrypt this chapter.`}</p>
+      `;
+      frag.appendChild(card);
+    }
+    storyChaptersList.replaceChildren(frag);
+  }
+
   function renderGlobalTable() {
     const topicVal = globalTopicFilter.value;
     const tierVal = globalTierFilter.value;
@@ -467,7 +663,7 @@
     const search = globalSearchInput.value.trim().toLowerCase();
 
     globalTableHeading.textContent =
-      activeView === 'resolve' ? 'RE-SOLVE QUEUE' : 'GLOBAL BOSS ROSTER (BY ELO)';
+      activeView === 'resolve' ? 'RE-SOLVE QUEUE' : 'ALL MISSIONS (BY ELO)';
 
     const filtered = problems
       .filter((p) => {
@@ -504,7 +700,7 @@
     info.textContent = `Showing ${filtered.length ? startIdx + 1 : 0}–${Math.min(
       startIdx + PAGE_SIZE,
       filtered.length
-    )} of ${filtered.length} bosses (Page ${globalPage}/${totalPages})`;
+    )} of ${filtered.length} missions (Page ${globalPage}/${totalPages})`;
 
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
@@ -530,7 +726,7 @@
   }
 
   function refreshSummaryDisplays() {
-    renderHud();
+    renderHudAndStory();
     if (activeView === 'cards') {
       renderTopicCards();
     } else {
@@ -562,13 +758,19 @@
     }
   }
 
-  function escapeHtml(str) {
-    return String(str)
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
+  function installBackdropFallback(dlg) {
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      dlg.addEventListener('click', (event) => {
+        if (event.target !== dlg) return;
+        const rect = dlg.getBoundingClientRect();
+        const inside =
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width;
+        if (!inside) dlg.close();
+      });
+    }
   }
 
   // Event Wiring
@@ -581,17 +783,10 @@
   themeToggleBtn.addEventListener('click', () => {
     save.theme = save.theme === 'dark' ? 'light' : 'dark';
     persistSave();
-    applyThemeAndCrt();
-  });
-
-  crtToggleBtn.addEventListener('click', () => {
-    save.crt = !save.crt;
-    persistSave();
-    applyThemeAndCrt();
+    applyTheme();
   });
 
   nextQuestBtn.addEventListener('click', () => {
-    // Pick lowest-Elo unsolved problem (preferring Re-solve queue first, else lowest unsolved)
     const resolveCandidates = problems.filter((p) => getEntry(p.id).status === 'Re-solve');
     const todoCandidates =
       resolveCandidates.length > 0
@@ -603,8 +798,23 @@
     }
     todoCandidates.sort((a, b) => (a.elo ?? 1200) - (b.elo ?? 1200));
     const pick = todoCandidates[0];
+    lastTriggerButton = nextQuestBtn;
     openTopicDialog(pick.topic, pick.tier);
-    announce(`Next quest: ${pick.lc}. ${pick.title} in ${pick.topic}`);
+    announce(`Next mission: ${pick.lc}. ${pick.title} in ${pick.topic}`);
+  });
+
+  storyLogBtn.addEventListener('click', () => {
+    lastTriggerButton = storyLogBtn;
+    renderStoryLogDialog();
+    storyDialog.showModal();
+  });
+
+  closeStoryDialogBtn.addEventListener('click', () => storyDialog.close());
+
+  storyDialog.addEventListener('close', () => {
+    if (lastTriggerButton && typeof lastTriggerButton.focus === 'function') {
+      lastTriggerButton.focus();
+    }
   });
 
   dialogTierPills.addEventListener('click', (e) => {
@@ -621,7 +831,6 @@
 
   dialogStatusFilter.addEventListener('change', renderDialogTable);
   dialogSearchInput.addEventListener('input', renderDialogTable);
-
   closeDialogBtn.addEventListener('click', () => dialog.close());
 
   dialog.addEventListener('close', () => {
@@ -631,19 +840,8 @@
     }
   });
 
-  // Mandatory light-dismiss fallback for browsers without closedBy attribute support (e.g. Safari)
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    dialog.addEventListener('click', (event) => {
-      if (event.target !== dialog) return;
-      const rect = dialog.getBoundingClientRect();
-      const inside =
-        rect.top <= event.clientY &&
-        event.clientY <= rect.top + rect.height &&
-        rect.left <= event.clientX &&
-        event.clientX <= rect.left + rect.width;
-      if (!inside) dialog.close();
-    });
-  }
+  installBackdropFallback(dialog);
+  installBackdropFallback(storyDialog);
 
   for (const el of [globalTopicFilter, globalTierFilter, globalStatusFilter]) {
     el.addEventListener('change', () => {
@@ -656,7 +854,6 @@
     renderGlobalTable();
   });
 
-  // Populate global topic dropdown
   for (const t of topicOrder) {
     const opt = document.createElement('option');
     opt.value = t;
@@ -664,7 +861,6 @@
     globalTopicFilter.appendChild(opt);
   }
 
-  // Export / Import Save JSON & CSV
   document.getElementById('export-json-btn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -689,10 +885,9 @@
             streakDays: Number(imported.streakDays) || 0,
             lastActiveDate: imported.lastActiveDate || null,
             theme: imported.theme === 'light' ? 'light' : save.theme,
-            crt: imported.crt !== false,
           };
           persistSave();
-          applyThemeAndCrt();
+          applyTheme();
           refreshSummaryDisplays();
           announce('Imported progress save file.');
         }
@@ -750,8 +945,7 @@
     announce('Local quest progress reset.');
   });
 
-  // Initial Paint
-  applyThemeAndCrt();
-  renderHud();
+  applyTheme();
+  renderHudAndStory();
   renderTopicCards();
 })();
