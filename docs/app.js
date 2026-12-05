@@ -292,6 +292,7 @@
   let activeDialogTier = 'ALL';
   let globalPage = 1;
   let lastTriggerButton = null;
+  let lastTriggerTopic = null;
 
   function announce(msg) {
     srAnnouncer.textContent = '';
@@ -454,8 +455,10 @@
       `;
 
       const openBtn = card.querySelector('.card-open-btn');
+      openBtn.dataset.topic = topicName;
       openBtn.addEventListener('click', () => {
         lastTriggerButton = openBtn;
+        lastTriggerTopic = topicName;
         openTopicDialog(topicName);
       });
 
@@ -758,19 +761,43 @@
     }
   }
 
-  function installBackdropFallback(dlg) {
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      dlg.addEventListener('click', (event) => {
-        if (event.target !== dlg) return;
-        const rect = dlg.getBoundingClientRect();
-        const inside =
-          rect.top <= event.clientY &&
-          event.clientY <= rect.top + rect.height &&
-          rect.left <= event.clientX &&
-          event.clientX <= rect.left + rect.width;
-        if (!inside) dlg.close();
-      });
+  function closeModal(dlg) {
+    if (!dlg) return;
+    if (typeof dlg.close === 'function' && dlg.open) {
+      dlg.close();
     }
+    if (dlg.hasAttribute('open')) {
+      dlg.removeAttribute('open');
+    }
+  }
+
+  function restoreTriggerFocus() {
+    if (lastTriggerButton && lastTriggerButton.isConnected && typeof lastTriggerButton.focus === 'function') {
+      lastTriggerButton.focus();
+      return;
+    }
+    if (lastTriggerTopic) {
+      for (const btn of topicCardsGrid.querySelectorAll('.card-open-btn')) {
+        if (btn.dataset.topic === lastTriggerTopic) {
+          btn.focus();
+          return;
+        }
+      }
+    }
+  }
+
+  function installBackdropDismiss(dlg) {
+    // Always attach backdrop light-dismiss (don't skip when `closedBy` exists on prototype)
+    dlg.addEventListener('click', (event) => {
+      if (!dlg.open || event.target !== dlg) return;
+      const rect = dlg.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) closeModal(dlg);
+    });
   }
 
   // Event Wiring
@@ -799,23 +826,24 @@
     todoCandidates.sort((a, b) => (a.elo ?? 1200) - (b.elo ?? 1200));
     const pick = todoCandidates[0];
     lastTriggerButton = nextQuestBtn;
+    lastTriggerTopic = null;
     openTopicDialog(pick.topic, pick.tier);
     announce(`Next mission: ${pick.lc}. ${pick.title} in ${pick.topic}`);
   });
 
   storyLogBtn.addEventListener('click', () => {
     lastTriggerButton = storyLogBtn;
+    lastTriggerTopic = null;
     renderStoryLogDialog();
     storyDialog.showModal();
   });
 
-  closeStoryDialogBtn.addEventListener('click', () => storyDialog.close());
-
-  storyDialog.addEventListener('close', () => {
-    if (lastTriggerButton && typeof lastTriggerButton.focus === 'function') {
-      lastTriggerButton.focus();
-    }
+  closeStoryDialogBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeModal(storyDialog);
   });
+
+  storyDialog.addEventListener('close', restoreTriggerFocus);
 
   dialogTierPills.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-tier]');
@@ -831,17 +859,34 @@
 
   dialogStatusFilter.addEventListener('change', renderDialogTable);
   dialogSearchInput.addEventListener('input', renderDialogTable);
-  closeDialogBtn.addEventListener('click', () => dialog.close());
+
+  closeDialogBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeModal(dialog);
+  });
 
   dialog.addEventListener('close', () => {
     refreshSummaryDisplays();
-    if (lastTriggerButton && typeof lastTriggerButton.focus === 'function') {
-      lastTriggerButton.focus();
-    }
+    restoreTriggerFocus();
   });
 
-  installBackdropFallback(dialog);
-  installBackdropFallback(storyDialog);
+  installBackdropDismiss(dialog);
+  installBackdropDismiss(storyDialog);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (storyDialog.open) {
+      e.preventDefault();
+      closeModal(storyDialog);
+    } else if (dialog.open) {
+      // Allow Escape inside non-empty search input to clear search first on engines that do so, otherwise close
+      if (document.activeElement === dialogSearchInput && dialogSearchInput.value) {
+        return;
+      }
+      e.preventDefault();
+      closeModal(dialog);
+    }
+  });
 
   for (const el of [globalTopicFilter, globalTierFilter, globalStatusFilter]) {
     el.addEventListener('change', () => {

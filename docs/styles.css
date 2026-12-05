@@ -666,12 +666,19 @@ input[type="search"] {
 .pixel-dialog {
   width: min(1160px, 95vw);
   max-height: 90vh;
+  max-height: 90dvh;
   padding: 0;
   background: var(--panel);
   color: var(--ink);
   border: 4px solid var(--accent);
   box-shadow: 10px 10px 0 var(--shadow);
   margin: auto;
+}
+
+.pixel-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .pixel-dialog::backdrop {
@@ -682,9 +689,11 @@ input[type="search"] {
 .dialog-shell {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 12px;
   padding: 18px;
-  max-height: 88vh;
+  overflow: hidden;
 }
 
 .dialog-header {
@@ -692,6 +701,18 @@ input[type="search"] {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  flex-shrink: 0;
+}
+
+.dialog-header > div {
+  min-width: 0;
+}
+
+#close-dialog-btn,
+#close-story-dialog-btn {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 5;
 }
 
 .dialog-header h2 {
@@ -700,6 +721,7 @@ input[type="search"] {
 }
 
 .dialog-story-strip {
+  flex-shrink: 0;
   padding: 8px 12px;
   background: var(--panel-alt);
   border-left: 4px solid var(--accent);
@@ -712,6 +734,7 @@ input[type="search"] {
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
   padding: 8px 12px;
   background: var(--panel-alt);
   border: 2px solid var(--border);
@@ -721,6 +744,7 @@ input[type="search"] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .tier-pills {
@@ -732,6 +756,8 @@ input[type="search"] {
 /* Story Log List */
 .story-chapters-list {
   display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 12px;
   overflow: auto;
@@ -799,6 +825,8 @@ input[type="search"] {
 }
 
 .dialog-table-wrapper {
+  flex: 1 1 auto;
+  min-height: 180px;
   max-block-size: min(48vh, 500px);
 }
 
