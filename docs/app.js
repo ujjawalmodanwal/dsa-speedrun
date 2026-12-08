@@ -42,28 +42,38 @@
       brief: 'Traverse the corporate server hierarchy and isolate rogue nodes from root to leaf.',
       icon: '<rect x="6" y="2" width="4" height="3" fill="#f0b949"/><rect x="2" y="7" width="4" height="3" fill="#edf1f7"/><rect x="10" y="7" width="4" height="3" fill="#edf1f7"/><rect x="5" y="11" width="6" height="3" fill="#edf1f7"/>',
     },
+    'Backtracking': {
+      sector: 'Sector 08 · Mirror Maze',
+      brief: 'Explore every decoy branch in the syndicate labyrinth and prune dead ends fast.',
+      icon: '<rect x="6" y="2" width="4" height="2" fill="#f0b949"/><line x1="8" y1="4" x2="4" y2="8" stroke="#edf1f7" stroke-width="1.5"/><line x1="8" y1="4" x2="12" y2="8" stroke="#edf1f7" stroke-width="1.5"/><rect x="2" y="8" width="4" height="3" fill="#e04f5f"/><rect x="10" y="8" width="4" height="3" fill="#f0b949"/><rect x="10" y="12" width="4" height="2" fill="#edf1f7"/>',
+    },
+    'Tries': {
+      sector: 'Sector 09 · Lexicon Archive',
+      brief: 'Walk character-by-character prefix trees to intercept coded callsigns and autocomplete keys.',
+      icon: '<rect x="6" y="1" width="4" height="3" fill="#edf1f7"/><line x1="8" y1="4" x2="4" y2="7" stroke="#f0b949" stroke-width="1.5"/><line x1="8" y1="4" x2="12" y2="7" stroke="#f0b949" stroke-width="1.5"/><rect x="2" y="7" width="4" height="3" fill="#f0b949"/><rect x="10" y="7" width="4" height="3" fill="#edf1f7"/><rect x="2" y="12" width="4" height="3" fill="#e04f5f"/><rect x="10" y="12" width="4" height="3" fill="#f0b949"/>',
+    },
     'Heaps & Intervals': {
-      sector: 'Sector 08 · Dispatch HQ',
+      sector: 'Sector 10 · Dispatch HQ',
       brief: 'Triage overlapping 911 calls and intercept the highest-threat targets first.',
       icon: '<polygon points="8,2 14,13 2,13" fill="#f0b949"/><rect x="5" y="9" width="6" height="2" fill="#141925"/>',
     },
     'Greedy': {
-      sector: 'Sector 09 · Black Market Docks',
+      sector: 'Sector 11 · Black Market Docks',
       brief: 'Make split-second tactical calls at the harbor before cargo ships leave port.',
       icon: '<rect x="3" y="5" width="10" height="7" fill="#edf1f7"/><rect x="5" y="3" width="6" height="2" fill="#f0b949"/><rect x="7" y="7" width="2" height="3" fill="#e04f5f"/>',
     },
     'Graphs (BFS DFS Topo DSU Dijkstra)': {
-      sector: 'Sector 10 · Subway Power Grid',
+      sector: 'Sector 12 · Subway Power Grid',
       brief: 'Trace shortest escape routes, break cycles, and restore power across flooded tunnels.',
       icon: '<circle cx="4" cy="4" r="2" fill="#edf1f7"/><circle cx="12" cy="4" r="2" fill="#edf1f7"/><circle cx="8" cy="12" r="2" fill="#e04f5f"/><line x1="4" y1="4" x2="12" y2="4" stroke="#f0b949" stroke-width="1.5"/><line x1="4" y1="4" x2="8" y2="12" stroke="#f0b949" stroke-width="1.5"/><line x1="12" y1="4" x2="8" y2="12" stroke="#f0b949" stroke-width="1.5"/>',
     },
-    'Backtracking Tries & Bit Manipulation': {
-      sector: 'Sector 11 · Cipher Vault',
-      brief: 'Crack bitwise XOR locks and brute-force the mastermind’s biometric trie.',
+    'Bit Manipulation': {
+      sector: 'Sector 13 · Cipher Vault',
+      brief: 'Crack bitwise XOR locks and strip parity masks down to single-bit signals.',
       icon: '<rect x="2" y="2" width="3" height="3" fill="#edf1f7"/><rect x="6" y="6" width="4" height="3" fill="#f0b949"/><rect x="11" y="2" width="3" height="3" fill="#edf1f7"/><rect x="6" y="11" width="4" height="3" fill="#e04f5f"/>',
     },
     'Dynamic Programming': {
-      sector: 'Sector 12 · The Citadel Endgame',
+      sector: 'Sector 14 · The Citadel Endgame',
       brief: 'Outthink the final Syndicate AI across every possible timeline and optimal state.',
       icon: '<rect x="2" y="2" width="5" height="5" fill="#edf1f7"/><rect x="9" y="2" width="5" height="5" fill="#f0b949"/><rect x="2" y="9" width="5" height="5" fill="#f0b949"/><rect x="9" y="9" width="5" height="5" fill="#e04f5f"/>',
     },
@@ -162,14 +172,16 @@
   const problems = Array.isArray(window.DSA_PROBLEMS) ? window.DSA_PROBLEMS : [];
   const topicOrder = [];
   const problemsByTopic = new Map();
+  const seqById = new Map();
 
-  for (const p of problems) {
+  problems.forEach((p, idx) => {
+    seqById.set(p.id, idx);
     if (!problemsByTopic.has(p.topic)) {
       problemsByTopic.set(p.topic, []);
       topicOrder.push(p.topic);
     }
     problemsByTopic.get(p.topic).push(p);
-  }
+  });
 
   function loadSave() {
     try {
@@ -684,7 +696,7 @@
         const ea = a.elo === null ? -1 : a.elo;
         const eb = b.elo === null ? -1 : b.elo;
         if (ea !== eb) return ea - eb;
-        return a.id - b.id;
+        return (seqById.get(a.id) ?? a.id) - (seqById.get(b.id) ?? b.id);
       });
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

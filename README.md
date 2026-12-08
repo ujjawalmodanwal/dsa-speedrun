@@ -1,13 +1,13 @@
 # Shadow & Web: 8-Bit DSA Quest Tracker
 
-> **Live Tracker:** **[https://ujjawalmodanwal.github.io/dsa-speedrun/](https://ujjawalmodanwal.github.io/dsa-speedrun/)** *(1,195 Elo-graded LeetCode problems across 12 interview topics)*
+> **Live Tracker:** **[https://ujjawalmodanwal.github.io/dsa-speedrun/](https://ujjawalmodanwal.github.io/dsa-speedrun/)** *(1,195 Elo-graded LeetCode problems across 14 interview topics)*
 
 A standalone, zero-build frontend web tracker for structured LeetCode interview preparation, saved locally in your browser's `localStorage`.
 
 ## Features
 
-- **12 Topic Districts (`docs/data.js`)**: 1,195 problems organized into Tier 0 Classics and Zerotrac Elo-graded Tiers 1–5 (`1100` to `2250+`).
-- **Multiple Views**: Browse by **Districts (12)**, search/filter **All Missions (by Elo)**, or work through your **Re-solve Queue**.
+- **14 Topic Districts (`docs/data.js`)**: 1,195 problems ordered in a dependency-aware learning sequence (`Arrays Hashing & Prefix Sum` → `Two Pointers` → `Sliding Window` → `Binary Search` → `Stack & Monotonic Stack` → `Linked List & Design` → `Trees & BST` → `Backtracking` → `Tries` → `Heaps & Intervals` → `Greedy` → `Graphs` → `Bit Manipulation` → `Dynamic Programming`), organized into Tier 0 Classics and Zerotrac Elo-graded Tiers 1–5 (`1100` to `2250+`).
+- **Multiple Views**: Browse by **Districts (14)**, search/filter **All Missions (by Elo)**, or work through your **Re-solve Queue**.
 - **Progress & Notes**: Track per-problem status (`Todo`, `Solved`, `Needed Hint`, `Re-solve`), save short takeaways, track streaks/ranks, and toggle Night/Day mode.
 - **Portable Saves**: Progress persists in `localStorage` with one-click **Export Save (JSON)**, **Import Save (JSON)**, and **Export CSV**.
 
