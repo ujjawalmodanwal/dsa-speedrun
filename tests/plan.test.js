@@ -322,20 +322,21 @@ test('120 min sharpen gives 2 unseen, final has no new, rest gives quiz, 2-drill
   assert.ok(pRest.notes.includes('Interview tomorrow: a light day. Rest well.'));
 });
 
-test('waiting > 5 pauses new with its note; retention < 0.6 drops one new with its note', () => {
+test('a busy day gives re-solves half the day and keeps one new; retention < 0.6 drops one new', () => {
   const today = '2026-12-19';
 
-  // 10 due problems at 180 min: budget 63 allows 4 full (60 min), leaving 6 waiting (> 5)
+  // 10 due at 180 min: 63 min fits 4 full, 6 left over (> 5), so the
+  // budget grows to 90 min: 6 full, 4 waiting; new keeps its 1 a day
   const waitSave = store.emptySave();
   logCore(waitSave, [1, 2, 3, 11, 12, 13, 21, 22, 23, 31], '2026-12-18', 'hint', 'new');
   // Put lastMock recent so mockDay does not shadow Note 3
   store.logAttempt(waitSave, 101, { result: 'alone', mode: 'mock' }, { isCore: () => false, today: '2026-12-18' });
 
   const pWait = plan.build(makeCtx(waitSave, today));
-  assert.equal(pWait.items.filter((i) => i.kind === 'resolve').length, 4);
-  assert.equal(pWait.items.filter((i) => i.kind === 'new').length, 0);
+  assert.equal(pWait.items.filter((i) => i.kind === 'resolve').length, 6);
+  assert.equal(pWait.items.filter((i) => i.kind === 'new').length, 1);
   assert.equal(pWait.extra.filter((i) => i.kind === 'resolve').length, 2);
-  assert.ok(pWait.notes.includes('No new problems today: 6 re-solves are waiting.'));
+  assert.ok(pWait.notes.includes('More re-solve time today: 10 are due.'));
 
   // Retention < 0.6: 1 failed recent review -> 2.1 / 4 = 0.525 < 0.6 -> cap drops by 1 (180 min learn: 3 -> 2)
   const retSave = store.emptySave();
@@ -343,6 +344,18 @@ test('waiting > 5 pauses new with its note; retention < 0.6 drops one new with i
   const pRet = plan.build(makeCtx(retSave, today));
   assert.equal(pRet.items.filter((i) => i.kind === 'new').length, 2);
   assert.ok(pRet.notes.includes('One fewer new problem: recent re-solves needed help.'));
+});
+
+test('an interview date sets a minimum number of new problems a day', () => {
+  const today = '2026-12-19';
+  const save = store.emptySave();
+  const left = plan.stats(makeCtx(save, today)).coreLeft;
+  const daysLeft = 7 + Math.ceil(left / 3);
+  save.settings.interviewDate = store.addDays(today, daysLeft);
+  const p = plan.build(makeCtx(save, today));
+  const pace = Math.min(4, Math.ceil(left / (daysLeft - 7)));
+  const newCount = p.items.filter((i) => i.kind === 'new').length;
+  assert.ok(newCount >= Math.min(pace, left), `${newCount} < ${pace}`);
 });
 
 test('mock day triggers with 4 unlocked topics and after 7 days, not before', () => {

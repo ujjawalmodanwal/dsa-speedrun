@@ -1554,8 +1554,9 @@
         className: 'meta',
         style: { margin: '0' },
       },
-      'Optional. The plan moves toward unseen problems and mocks ' +
-        'as the date gets close.'
+      'Your interview date, or the day you want to be ready. The plan ' +
+        'paces the path to finish a week before it, then moves to ' +
+        'unseen problems and mocks.'
       )
     );
   }

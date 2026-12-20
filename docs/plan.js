@@ -434,7 +434,7 @@
 
   function makeResolveItem(save, lc, est) {
     const p = save.problems && save.problems[lc];
-    const quick = Boolean(p && typeof p.box === 'number' && p.box >= 2);
+    const quick = Boolean(p && typeof p.box === 'number' && p.box >= 1);
     return {
       key: `r-${lc}`,
       kind: 'resolve',
@@ -458,28 +458,22 @@
     return { resolves: items, resolveMins: mins };
   }
 
-  function computeNewCap(
-    phase,
-    minutes,
-    daysLeft,
-    coreLeft,
-    waiting,
-    retention
-  ) {
+  // New problems never stop while the path is unfinished: one a day, or
+  // the pace that finishes it a week before the interview date.
+  function pathPace(phase, daysLeft, coreLeft) {
+    const building = phase === 'learn' || phase === 'sharpen';
+    if (!building || coreLeft <= 0) return 0;
+    if (daysLeft === null) return 1;
+    return Math.min(4, Math.ceil(coreLeft / Math.max(1, daysLeft - 7)));
+  }
+  function computeNewCap(phase, minutes, daysLeft, coreLeft, busy, retention) {
     const base = Math.round(PHASE_MULT[phase] * minutes / 120);
-    let cap = base;
-    let paced = false;
-    const inBuildPhase = phase === 'learn' || phase === 'sharpen';
-    if (daysLeft !== null && inBuildPhase && coreLeft > 0) {
-      const pace = Math.min(4, Math.ceil(coreLeft / Math.max(1, daysLeft - 7)));
-      if (pace > cap) {
-        cap = pace;
-        paced = true;
-      }
-    }
-    if (waiting > 5) cap = 0;
-    else if (retention < 0.6) cap = Math.max(0, cap - 1);
-    return { cap, paced };
+    const minNew = pathPace(phase, daysLeft, coreLeft);
+    const paced = daysLeft !== null && minNew > base;
+    let cap = Math.max(base, minNew);
+    if (busy) cap = minNew;
+    else if (retention < 0.6) cap = Math.max(minNew, cap - 1);
+    return { cap, minNew, paced };
   }
 
   function extraPathIndex(topics) {
@@ -540,9 +534,10 @@
     return phase === 'learn' || minutes < 90 ? 1 : 2;
   }
 
-  function countUnseenAndNew(phase, minutes, mockDay, cap, remaining, est) {
+  function countUnseenAndNew(phase, minutes, mockDay, limits, remaining, est) {
+    const { cap, minNew } = limits;
     let unseen = initialUnseenCount(phase, minutes, mockDay);
-    let newCount = phase === 'learn' && !mockDay && cap >= 1 ? 1 : 0;
+    let newCount = Math.min(cap, minNew);
     if (phase === 'rest') return { unseenCount: unseen, newCount: 0 };
 
     const share = PHASE_SHARE[phase];
@@ -626,8 +621,8 @@
   }
 
   function paceFocusNote(info) {
-    if (info.waiting > 5) {
-      return `No new problems today: ${info.waiting} re-solves are waiting.`;
+    if (info.busy) {
+      return `More re-solve time today: ${info.due.length} are due.`;
     }
     if (info.retention < 0.6) {
       return 'One fewer new problem: recent re-solves needed help.';
@@ -774,8 +769,9 @@
       drillCount * st.est.drill +
       (mockDay ? st.est.mock : 0) +
       resolveMins;
+    const limits = { cap: newPool.length, minNew: planInfo.minNew };
     const { unseenCount, newCount } = countUnseenAndNew(
-      phase, minutes, mockDay, newPool.length, minutes - fixedMins, st.est
+      phase, minutes, mockDay, limits, minutes - fixedMins, st.est
     );
     const counts = { newPool, drillCount, unseenCount, newCount };
     const items = createPlanItems(st, phase, counts, planInfo);
@@ -785,6 +781,16 @@
     return { items, extra };
   }
 
+  // More than 5 left over at a third of the day: re-solves get half of it.
+  function planResolves(save, due, est, minutes, phase) {
+    const maxRes = phase === 'rest' ? 3 : Infinity;
+    const first = buildResolves(save, due, est, 0.35 * minutes, maxRes);
+    if (phase === 'rest' || due.length - first.resolves.length <= 5) {
+      return { ...first, busy: false };
+    }
+    const more = buildResolves(save, due, est, 0.5 * minutes, maxRes);
+    return { ...more, busy: true };
+  }
   function buildPlanState(ctx, st, today) {
     const save = ctx.save;
     const settings = save.settings || {};
@@ -796,17 +802,16 @@
     const phase = resolvePhase(daysLeft, st.coverage);
     const { mockDay, daysSinceMock } = isMockDay(daysLeft, phase, st, today);
     const due = store.dueLcs(save, today);
-    const maxRes = phase === 'rest' ? 3 : Infinity;
-    const { resolves, resolveMins } = buildResolves(
-      save, due, st.est, 0.35 * minutes, maxRes
+    const { resolves, resolveMins, busy } = planResolves(
+      save, due, st.est, minutes, phase
     );
     const waiting = due.length - resolves.length;
-    const { cap, paced } = computeNewCap(
-      phase, minutes, daysLeft, st.coreLeft, waiting, st.retention
+    const { cap, minNew, paced } = computeNewCap(
+      phase, minutes, daysLeft, st.coreLeft, busy, st.retention
     );
     return {
       minutes, daysLeft, phase, mockDay, daysSinceMock,
-      due, resolves, resolveMins, waiting, cap, paced,
+      due, resolves, resolveMins, waiting, busy, cap, minNew, paced,
     };
   }
 
