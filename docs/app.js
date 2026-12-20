@@ -2,6 +2,7 @@
   'use strict';
 
   const store = window.DSA && window.DSA.store;
+  const plan = window.DSA && window.DSA.plan;
   const RAW_PROBLEMS = window.DSA_PROBLEMS || [];
   const RAW_CORE = window.DSA_CORE || [];
 
@@ -35,10 +36,12 @@
     H: 'Hard',
   };
 
-  const COLD_BANDS = [
-    [1300, 1700],
-    [1500, 1900],
-    [1700, 2100],
+  const MINUTE_OPTIONS = [
+    { value: 60, label: '1 h' },
+    { value: 90, label: '1.5 h' },
+    { value: 120, label: '2 h' },
+    { value: 180, label: '3 h' },
+    { value: 240, label: '4 h' },
   ];
 
   const BOOLEAN_PROPS = new Set([
@@ -209,7 +212,6 @@
   }
 
   let save = store.load(storeCtx());
-  let showAllDue = false;
   let pillTimerId = null;
   let sessionTimerId = null;
   let mockTimerId = null;
@@ -360,18 +362,9 @@
     }, 25);
   }
 
-  function latestAttemptOn(lc, isoDate) {
-    const entry = save.problems[lc];
-    if (!entry || !Array.isArray(entry.attempts)) return null;
-    for (let i = entry.attempts.length - 1; i >= 0; i -= 1) {
-      if (entry.attempts[i].d === isoDate) return entry.attempts[i];
-    }
-    return null;
-  }
-
-  function hasAnyAttempt(lc) {
-    const entry = save.problems[lc];
-    return Boolean(entry && Array.isArray(entry.attempts) && entry.attempts.length > 0);
+  function solutionsUrl(url) {
+    if (!url) return '';
+    return url.endsWith('/') ? `${url}solutions/` : `${url}/solutions/`;
   }
 
   function problemRow(problem, opts = {}) {
@@ -441,64 +434,170 @@
     }
   }
 
-  /* Today picks */
+  /* Daily Plan Lifecycle */
 
-  function nextUnattemptedCoreLcs(count, excludeSet = new Set()) {
-    const out = [];
-    for (const lc of coreOrder) {
-      if (out.length >= count) break;
-      if (excludeSet.has(lc) || hasAnyAttempt(lc)) continue;
-      out.push(lc);
-    }
-    return out;
+  function planCtx() {
+    return { save, catalog, coreOrder, topics, today: today() };
   }
 
-  function pickColdLc(band, excludeLc = null) {
-    const [low, high] = band || [1500, 1900];
-    const pool = [];
-    for (const p of catalog.values()) {
-      if (p.core !== null) continue;
-      if (p.elo == null || p.elo < low || p.elo > high) continue;
-      if (hasAnyAttempt(p.lc)) continue;
-      pool.push(p.lc);
-    }
-    if (pool.length === 0) return null;
-    const filtered = excludeLc != null && pool.length > 1
-      ? pool.filter((lc) => lc !== excludeLc)
-      : pool;
-    return filtered[Math.floor(Math.random() * filtered.length)];
-  }
-
-  function ensureToday() {
+  function ensurePlan() {
     const t = today();
-    if (save.today && save.today.date === t) return false;
-    save.today = {
-      date: t,
-      newLcs: nextUnattemptedCoreLcs(save.settings.newPerDay || 3),
-      coldLc: pickColdLc(save.settings.coldBand),
-    };
+    if (save.plan && save.plan.date === t) return false;
+    save.plan = plan.build(planCtx());
     store.persist(save);
     return true;
   }
 
-  function syncNewPerDayToday() {
-    const t = today();
-    if (!save.today || save.today.date !== t) return;
-    const target = save.settings.newPerDay || 3;
-    const keptAttempted = save.today.newLcs.filter((lc) => latestAttemptOn(lc, t) !== null);
-    const unattempted = save.today.newLcs.filter((lc) => latestAttemptOn(lc, t) === null);
-    const neededUnattempted = Math.max(0, target - keptAttempted.length);
-    let nextUnattempted = unattempted.slice(0, neededUnattempted);
-    if (nextUnattempted.length < neededUnattempted) {
-      const exclude = new Set([...keptAttempted, ...nextUnattempted]);
-      nextUnattempted = nextUnattempted.concat(nextUnattemptedCoreLcs(neededUnattempted - nextUnattempted.length, exclude));
+  function allPlanItems() {
+    if (!save.plan) return [];
+    return (save.plan.items || []).concat(save.plan.extra || []);
+  }
+
+  function findPlanItem(key) {
+    if (!key) return null;
+    return allPlanItems().find((it) => it.key === key) || null;
+  }
+
+  function isPlanUntouched() {
+    return !allPlanItems().some(
+      (it) => it.done || (Array.isArray(it.results) && it.results.length > 0)
+    );
+  }
+
+  function pickUnseenForItem(item, excludeLcs) {
+    const r = save.rating && typeof save.rating.r === 'number'
+      ? save.rating.r
+      : 1500;
+    const tgt = plan.target(r, (item && item.slot) || 'level');
+    const skippedCount = item && Array.isArray(item.skipped)
+      ? item.skipped.length
+      : 0;
+    const seed = `${today()}:${item ? item.key : 'u'}:${skippedCount}`;
+    const lc = plan.pickUnseen(planCtx(), {
+      target: tgt,
+      exclude: excludeLcs,
+      seed,
+    });
+    return { lc, target: tgt };
+  }
+
+  function markPlanItemEmpty(item) {
+    item.done = true;
+    item.empty = true;
+    commit();
+    announce('No unseen problem fits right now.');
+  }
+
+  function startQuizItem() {
+    go('#quiz');
+  }
+
+  function startDrillItem(item) {
+    if (!Array.isArray(item.lcs) || item.lcs.length === 0) {
+      const seed = `${today()}:${item.key}`;
+      item.lcs = plan.pickDrill(planCtx(), item.count || 3, seed);
+      if (item.lcs.length === 0) {
+        markPlanItemEmpty(item);
+        return;
+      }
+      store.persist(save);
     }
-    const nextSet = new Set([...keptAttempted, ...nextUnattempted]);
-    const ordered = save.today.newLcs.filter((lc) => nextSet.has(lc));
-    for (const lc of nextUnattempted) {
-      if (!ordered.includes(lc)) ordered.push(lc);
+    const todayView = window.DSA && window.DSA.views &&
+      window.DSA.views.today;
+    if (todayView && typeof todayView.openDrill === 'function') {
+      todayView.openDrill(item);
     }
-    save.today.newLcs = ordered;
+  }
+
+  function startUnseenItem(item) {
+    if (item.lc == null) {
+      const picked = pickUnseenForItem(item);
+      if (picked.lc == null) {
+        markPlanItemEmpty(item);
+        return;
+      }
+      item.lc = picked.lc;
+      item.target = picked.target;
+      store.persist(save);
+    }
+    openSession(item.lc, 'cold', item.key);
+  }
+
+  function startResolveItem(item) {
+    openSession(item.lc, 'review', item.key);
+  }
+
+  function startNewItem(item) {
+    openSession(item.lc, 'new', item.key);
+  }
+
+  function startMockItem(item) {
+    if (!Array.isArray(item.lcs) || item.lcs.length === 0) {
+      item.lcs = plan.pickMock(planCtx(), `${today()}:${item.key}`);
+      if (item.lcs.length === 0) {
+        markPlanItemEmpty(item);
+        return;
+      }
+      store.persist(save);
+    }
+    openMockDialog(item);
+  }
+
+  const ITEM_STARTERS = {
+    quiz: startQuizItem,
+    drill: startDrillItem,
+    unseen: startUnseenItem,
+    resolve: startResolveItem,
+    new: startNewItem,
+    mock: startMockItem,
+  };
+
+  function startItem(itemOrKey) {
+    ensurePlan();
+    const item = typeof itemOrKey === 'string'
+      ? findPlanItem(itemOrKey)
+      : itemOrKey;
+    if (!item || item.empty) return;
+    const starter = ITEM_STARTERS[item.kind];
+    if (starter) starter(item);
+  }
+
+  function addUnseen() {
+    ensurePlan();
+    const item = plan.addUnseen(save.plan);
+    commit();
+    return item;
+  }
+
+  function onQuizRoundDone(right, total) {
+    ensurePlan();
+    const quizItem = (save.plan.items || []).find((it) => it.kind === 'quiz');
+    if (!quizItem) return;
+    quizItem.done = true;
+    quizItem.score = { right, total };
+    store.persist(save);
+  }
+
+  function logAndRateAttempt(problem, info) {
+    const entryBefore = save.problems[problem.lc];
+    const isFirstAttempt = !entryBefore ||
+      !Array.isArray(entryBefore.attempts) ||
+      entryBefore.attempts.length === 0;
+    const outcome = store.logAttempt(save, problem.lc, info, storeCtx());
+    if (save.plan) {
+      plan.markDone(save.plan, problem.lc, info.result);
+    }
+    let ratingChange = null;
+    if (
+      isFirstAttempt &&
+      problem.core === null &&
+      problem.elo != null &&
+      Number.isFinite(problem.elo) &&
+      (info.mode === 'cold' || info.mode === 'mock')
+    ) {
+      ratingChange = store.rateUnseen(save, problem.elo, info.result, today());
+    }
+    return { outcome, ratingChange };
   }
 
   /* Routing and Top Bar */
@@ -569,199 +668,6 @@
     }
     applyTheme();
     updateSessionPill();
-  }
-
-  /* Today Screen */
-
-  function renderTodayHeader(t) {
-    const st = store.streak(save, t);
-    const metaText = st > 0 ? `${fmtDate(t)} · ${st}-day streak` : fmtDate(t);
-    return el('div', { className: 'page-head' },
-      el('h1', { className: 'page-title' }, 'Today'),
-      el('p', { className: 'meta', style: { margin: '4px 0 0' } }, metaText)
-    );
-  }
-
-  function renderAllDoneBanner(t, due, newLcs, coldLc) {
-    const newAllDone = newLcs.every((lc) => latestAttemptOn(lc, t) !== null);
-    const coldAllDone = coldLc == null || latestAttemptOn(coldLc, t) !== null;
-    if (due.length > 0 || !newAllDone || !coldAllDone) return null;
-    return el('div', { className: 'all-done' },
-      el('span', { className: 'all-done-icon' }, checkSvg()),
-      el('span', null, 'All done for today.')
-    );
-  }
-
-  function buildDueRow(lc) {
-    const p = getProblem(lc);
-    if (!p) return null;
-    const entry = save.problems[lc];
-    const last = entry && entry.attempts.length ? entry.attempts[entry.attempts.length - 1] : null;
-    const meta = last ? `Last: ${resultLabel(last.r).toLowerCase()} · ${fmtAgo(last.d)}` : '';
-    return problemRow(p, { mode: 'review', meta });
-  }
-
-  function renderDueCard(due) {
-    if (due.length === 0) return null;
-    const shown = showAllDue ? due : due.slice(0, 8);
-    const toggleBtn = due.length > 8
-      ? el('div', { className: 'card-footer' },
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost btn-sm',
-          onClick: () => {
-            showAllDue = !showAllDue;
-            render();
-          },
-        }, showAllDue ? 'Show fewer' : `Show all (${due.length})`)
-      )
-      : null;
-
-    return el('section', { id: 'today-due-card', className: 'card', 'aria-labelledby': 'today-due-title' },
-      el('div', { className: 'card-head' },
-        el('div', { className: 'card-head-left' },
-          el('h2', { id: 'today-due-title', className: 'card-title' }, 'Re-solve'),
-          el('span', { className: 'chip' }, String(due.length))
-        )
-      ),
-      el('p', { className: 'card-helper' }, 'From a blank editor. The pattern stays hidden.'),
-      el('div', { className: 'problem-list' }, shown.map(buildDueRow)),
-      toggleBtn
-    );
-  }
-
-  function groupNewProblems(newLcs) {
-    const groups = [];
-    const groupByKey = new Map();
-    for (const lc of newLcs) {
-      const p = getProblem(lc);
-      if (!p) continue;
-      const key = `${p.topic} · ${p.pattern}`;
-      let grp = groupByKey.get(key);
-      if (!grp) {
-        grp = { key, when: p.when, idea: p.idea, problems: [] };
-        groupByKey.set(key, grp);
-        groups.push(grp);
-      }
-      grp.problems.push(p);
-    }
-    return groups;
-  }
-
-  function renderNewGroup(grp, t) {
-    const rows = grp.problems.map((p) => {
-      const todayAttempt = latestAttemptOn(p.lc, t);
-      return problemRow(p, { mode: 'new', todayResult: todayAttempt ? todayAttempt.r : null });
-    });
-    const notes = (grp.when || grp.idea)
-      ? el('div', { className: 'pattern-notes' },
-        grp.when ? el('p', null, el('span', { className: 'pattern-note-label' }, 'When: '), grp.when) : null,
-        grp.idea ? el('p', null, el('span', { className: 'pattern-note-label' }, 'Idea: '), grp.idea) : null
-      )
-      : null;
-
-    return el('div', { className: 'pattern-group' },
-      el('h3', { className: 'pattern-group-head' }, grp.key),
-      notes,
-      el('div', { className: 'problem-list' }, rows)
-    );
-  }
-
-  function renderNewCard(newLcs, t) {
-    if (newLcs.length === 0) return null;
-    const groups = groupNewProblems(newLcs);
-    const nextExtra = nextUnattemptedCoreLcs(1, new Set(newLcs));
-    const footer = nextExtra.length > 0
-      ? el('div', { className: 'card-footer' },
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost btn-sm',
-          onClick: () => {
-            save.today.newLcs.push(nextExtra[0]);
-            const added = getProblem(nextExtra[0]);
-            commit();
-            if (added) announce(`Added #${added.lc} ${added.title}.`);
-          },
-        }, 'One more')
-      )
-      : null;
-
-    return el('section', { id: 'today-new-card', className: 'card', 'aria-labelledby': 'today-new-title' },
-      el('div', { className: 'card-head' }, el('h2', { id: 'today-new-title', className: 'card-title' }, 'New')),
-      groups.map((grp) => renderNewGroup(grp, t)),
-      footer
-    );
-  }
-
-  function renderColdCard(coldLc, t) {
-    const coldProblem = coldLc != null ? getProblem(coldLc) : null;
-    if (!coldProblem) return null;
-    const [low, high] = save.settings.coldBand || [1500, 1900];
-    const coldAttempt = latestAttemptOn(coldProblem.lc, t);
-
-    return el('section', { id: 'today-cold-card', className: 'card', 'aria-labelledby': 'today-cold-title' },
-      el('div', { className: 'card-head' }, el('h2', { id: 'today-cold-title', className: 'card-title' }, 'Unseen problem')),
-      el('p', { className: 'card-helper' }, `Topic hidden. Rated ${low}\u2013${high}.`),
-      el('div', { className: 'problem-list' },
-        problemRow(coldProblem, { mode: 'cold', todayResult: coldAttempt ? coldAttempt.r : null })
-      ),
-      el('div', { className: 'card-footer' },
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost btn-sm',
-          onClick: () => {
-            const nextCold = pickColdLc(save.settings.coldBand, coldProblem.lc);
-            if (nextCold == null) return;
-            save.today.coldLc = nextCold;
-            commit();
-            announce('Picked another unseen problem.');
-          },
-        }, 'Another')
-      )
-    );
-  }
-
-  function renderMiniCard(titleId, title, subtitle, onStart) {
-    return el('section', { className: 'card mini-card', 'aria-labelledby': titleId },
-      el('div', { className: 'mini-card-copy' },
-        el('h2', { id: titleId, className: 'card-title' }, title),
-        el('p', { className: 'meta' }, subtitle)
-      ),
-      el('div', null,
-        el('button', {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          'aria-describedby': titleId,
-          onClick: onStart,
-        }, 'Start')
-      )
-    );
-  }
-
-  function renderTodayExtras() {
-    return el('div', { className: 'today-pair' },
-      renderMiniCard('today-quiz-title', 'Pattern quiz', '10 questions · about 3 minutes', () => go('#quiz')),
-      renderMiniCard('today-mock-title', 'Mock interview', '2 problems · 45 minutes', openMockDialog)
-    );
-  }
-
-  function renderToday(root) {
-    ensureToday();
-    const t = today();
-    const due = store.dueLcs(save, t);
-    const newLcs = (save.today && save.today.newLcs) || [];
-    const coldLc = save.today ? save.today.coldLc : null;
-
-    root.appendChild(
-      el('div', { className: 'today-layout' },
-        renderTodayHeader(t),
-        renderAllDoneBanner(t, due, newLcs, coldLc),
-        renderDueCard(due),
-        renderNewCard(newLcs, t),
-        renderColdCard(coldLc, t),
-        renderTodayExtras()
-      )
-    );
   }
 
   /* Shared Dialog Helpers */
@@ -868,28 +774,35 @@
 
   /* Session Dialog */
 
-  function nextTodayTarget() {
-    const t = today();
-    const due = store.dueLcs(save, t);
-    if (due.length > 0) return { lc: due[0], mode: 'review' };
-    const newLcs = (save.today && save.today.newLcs) || [];
-    for (const lc of newLcs) {
-      if (latestAttemptOn(lc, t) === null) return { lc, mode: 'new' };
+  function sessionAim(s, problem, entry) {
+    const planItem = findPlanItem(s.planKey);
+    if (s.mode === 'cold') {
+      return plan.aim(planItem || { kind: 'unseen', slot: 'level' }, problem);
     }
-    const coldLc = save.today ? save.today.coldLc : null;
-    if (coldLc != null && latestAttemptOn(coldLc, t) === null) {
-      return { lc: coldLc, mode: 'cold' };
+    if (s.mode === 'review') {
+      const quick = planItem
+        ? Boolean(planItem.quick)
+        : Boolean(entry && typeof entry.box === 'number' && entry.box >= 2);
+      return quick ? 8 : 15;
     }
+    if (s.mode === 'new') return 30;
     return null;
   }
 
-  function sessionEyebrow(problem, mode) {
-    if (mode === 'review') return 'Re-solve · pattern hidden';
-    if (mode === 'cold') return 'Unseen · topic hidden';
+  function sessionEyebrow(problem, mode, aimMin) {
+    if (mode === 'review') {
+      return aimMin === 8
+        ? 'Re-solve · quick · aim 8 min'
+        : 'Re-solve · pattern hidden · aim 15 min';
+    }
+    if (mode === 'cold') return `Unseen · topic hidden · aim ${aimMin} min`;
+    if (mode === 'new') {
+      return `${problem.topic} · ${problem.pattern} · aim 30 min`;
+    }
     return `${problem.topic} · ${problem.pattern}`;
   }
 
-  function openSession(lc, mode) {
+  function openSession(lc, mode, planKey) {
     const problem = getProblem(lc);
     if (!problem) return;
 
@@ -897,11 +810,16 @@
       save.session = {
         lc: problem.lc,
         mode: mode || 'browse',
+        planKey: planKey || null,
+        guess: null,
         startedAt: Date.now(),
         pausedAt: null,
         pausedMs: 0,
         hints: 0,
       };
+      store.persist(save);
+    } else if (planKey && !save.session.planKey) {
+      save.session.planKey = planKey;
       store.persist(save);
     }
 
@@ -912,6 +830,74 @@
     renderSessionDialog(dialog, shell, problem);
     if (!dialog.open) dialog.showModal();
     updateSessionPill();
+  }
+
+  function clearSessionTimer() {
+    if (!sessionTimerId) return;
+    window.clearInterval(sessionTimerId);
+    sessionTimerId = null;
+  }
+
+  function replaceUnseenProblem(dialog, s, problem, markAsSkipped) {
+    const item = findPlanItem(s.planKey);
+    if (markAsSkipped && item) {
+      if (!Array.isArray(item.skipped)) item.skipped = [];
+      if (!item.skipped.includes(problem.lc)) item.skipped.push(problem.lc);
+    }
+    const picked = pickUnseenForItem(item, [problem.lc]);
+    if (picked.lc == null) {
+      if (item) {
+        item.done = true;
+        item.empty = true;
+      }
+      save.session = null;
+      clearSessionTimer();
+      commit();
+      dialog.close();
+      announce('No unseen problem fits right now.');
+      return;
+    }
+    if (item) {
+      item.lc = picked.lc;
+      item.target = picked.target;
+    }
+    save.session = null;
+    openSession(picked.lc, 'cold', item ? item.key : null);
+    announce('Picked another unseen problem.');
+  }
+
+  function syncTopicGuessChips(buttons, guess) {
+    for (const { btn, name } of buttons) {
+      const active = guess === name;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
+  function buildTopicGuessChips(s) {
+    const buttons = [];
+    const wrap = el('div', {
+      className: 'topic-chips',
+      role: 'group',
+      'aria-label': 'Your first idea',
+    });
+    const sync = () => syncTopicGuessChips(buttons, s.guess);
+    for (const t of topics) {
+      const btn = el('button', {
+        type: 'button',
+        className: 'chip chip-toggle',
+        'aria-pressed': 'false',
+        onClick: () => {
+          s.guess = s.guess === t.name ? null : t.name;
+          store.persist(save);
+          sync();
+        },
+      }, t.name);
+      buttons.push({ btn, name: t.name });
+      wrap.appendChild(btn);
+    }
+    sync();
+    return wrap;
   }
 
   function renderReviewMeta(s, entry) {
@@ -1010,26 +996,37 @@
     };
   }
 
+  function readSessionGuess(modeUsed, s, problem) {
+    const guess = modeUsed === 'cold' && typeof s.guess === 'string' && s.guess
+      ? s.guess
+      : undefined;
+    const guessOk = guess !== undefined
+      ? problem.topics.includes(guess)
+      : undefined;
+    return { guess, guessOk };
+  }
+
   function saveSessionAttempt(dialog, body, problem, s, form) {
     const result = form.getResult();
     if (!result) return;
     const mins = Math.max(1, Math.round(Number(form.minInput.value) || 1));
     const modeUsed = s.mode;
-    const outcome = store.logAttempt(save, problem.lc, {
+    const { guess, guessOk } = readSessionGuess(modeUsed, s, problem);
+    const { outcome, ratingChange } = logAndRateAttempt(problem, {
       result,
       minutes: mins,
       clue: form.clueInput.value.trim(),
       mistake: form.mistakeInput.value.trim(),
       mode: modeUsed,
-    }, storeCtx());
-
+      guess,
+      guessOk,
+    });
     save.session = null;
-    if (sessionTimerId) {
-      window.clearInterval(sessionTimerId);
-      sessionTimerId = null;
-    }
+    clearSessionTimer();
     commit();
-    renderSessionSaved(dialog, body, problem, modeUsed, outcome);
+    renderSessionSaved(dialog, body, problem, {
+      modeUsed, resultUsed: result, guess, guessOk, ratingChange, outcome,
+    });
     announce('Saved.');
   }
 
@@ -1057,11 +1054,30 @@
     };
   }
 
-  function buildSessionForm(s, entry, onSave) {
-    let selectedResult = s.hints > 0 ? 'hint' : null;
+  function initialSessionResult(s, aimMin) {
+    const mins = Math.max(1, Math.round(sessionElapsedMs(s) / 60000));
+    if (s.hints > 0) return 'hint';
+    return aimMin != null && mins > aimMin ? 'slow' : null;
+  }
+
+  function buildSessionFields(inputs, resultWrap, saveBtn) {
+    return [
+      labeledField('How did it go?', resultWrap),
+      labeledField('Minutes', inputs.minInput, 'session-minutes'),
+      labeledField('Clue', inputs.clueInput, 'session-clue'),
+      labeledField('Mistake', inputs.mistakeInput, 'session-mistake'),
+      el('div', { className: 'dialog-actions' }, saveBtn),
+    ];
+  }
+
+  function buildSessionForm(s, entry, aimMin, onSave) {
+    let selectedResult = initialSessionResult(s, aimMin);
     let minutesEdited = false;
-    const inputs = createSessionInputs(s, entry, () => { minutesEdited = true; });
-    const saveBtn = el('button', { type: 'button', className: 'btn btn-primary', disabled: !selectedResult }, 'Save');
+    const onMinEdit = () => { minutesEdited = true; };
+    const inputs = createSessionInputs(s, entry, onMinEdit);
+    const saveBtn = el('button', {
+      type: 'button', className: 'btn btn-primary', disabled: !selectedResult,
+    }, 'Save');
     const resultCtrl = buildResultButtons(() => selectedResult, (val) => {
       selectedResult = val;
       saveBtn.disabled = !selectedResult;
@@ -1076,61 +1092,104 @@
         resultCtrl.sync();
         saveBtn.disabled = false;
       },
-      fields: [
-        labeledField('How did it go?', resultCtrl.wrap),
-        labeledField('Minutes', inputs.minInput, 'session-minutes'),
-        labeledField('Clue', inputs.clueInput, 'session-clue'),
-        labeledField('Mistake', inputs.mistakeInput, 'session-mistake'),
-        el('div', { className: 'dialog-actions' }, saveBtn),
-      ],
+      fields: buildSessionFields(inputs, resultCtrl.wrap, saveBtn),
     };
     saveBtn.addEventListener('click', () => onSave(form));
     return form;
   }
 
-  function renderSessionDialog(dialog, shell, problem) {
-    if (sessionTimerId) {
-      window.clearInterval(sessionTimerId);
-      sessionTimerId = null;
+  function renderSessionActions(dialog, s, problem) {
+    if (s.mode !== 'cold') {
+      return el('div', { className: 'dialog-actions' },
+        buildLeetCodeLink(problem.url, true)
+      );
     }
-
-    const s = save.session;
-    const entry = save.problems[problem.lc] || null;
-    const chips = [levelChip(problem), ratingChip(problem)].filter(Boolean);
-    shell.replaceChildren();
-    shell.appendChild(
-      dialogHeader('session-title', `#${problem.lc} ${problem.title}`, sessionEyebrow(problem, s.mode), chips, () => dialog.close())
+    return el('div', { className: 'dialog-actions' },
+      buildLeetCodeLink(problem.url, true),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-ghost btn-sm',
+        onClick: () => {
+          store.markSeen(save, problem.lc);
+          replaceUnseenProblem(dialog, s, problem, false);
+        },
+      }, 'Seen it before'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-ghost btn-sm',
+        onClick: () => replaceUnseenProblem(dialog, s, problem, true),
+      }, 'Different problem')
     );
+  }
 
+  function buildSessionBody(dialog, problem, s, entry, aimMin) {
     const body = el('div', { className: 'dialog-body' });
-    const form = buildSessionForm(s, entry, (f) => saveSessionAttempt(dialog, body, problem, s, f));
+    const form = buildSessionForm(
+      s,
+      entry,
+      aimMin,
+      (f) => saveSessionAttempt(dialog, body, problem, s, f)
+    );
     const timer = createSessionTimer(s, form.minInput, form.isMinutesEdited);
     const hints = createSessionHints(problem, s, () => {
       form.selectHintIfUnset();
       timer.syncTimer();
     });
-
+    const ideaField = s.mode === 'cold'
+      ? labeledField('Your first idea', buildTopicGuessChips(s))
+      : null;
     body.append(
       ...[
         renderReviewMeta(s, entry),
-        el('div', { className: 'dialog-actions' }, buildLeetCodeLink(problem.url, true)),
+        renderSessionActions(dialog, s, problem),
         timer.panel,
+        ideaField,
         hints,
         ...form.fields,
       ].filter(Boolean)
     );
-    shell.appendChild(body);
+    return body;
   }
 
-  function renderSavedActions(dialog, nextTarget) {
-    return el('div', { className: 'dialog-actions' },
-      nextTarget
-        ? el('button', {
+  function renderSessionDialog(dialog, shell, problem) {
+    clearSessionTimer();
+    const s = save.session;
+    const entry = save.problems[problem.lc] || null;
+    const aimMin = sessionAim(s, problem, entry);
+    const chips = [levelChip(problem), ratingChip(problem)].filter(Boolean);
+    shell.replaceChildren(
+      dialogHeader(
+        'session-title',
+        `#${problem.lc} ${problem.title}`,
+        sessionEyebrow(problem, s.mode, aimMin),
+        chips,
+        () => dialog.close()
+      ),
+      buildSessionBody(dialog, problem, s, entry, aimMin)
+    );
+  }
+
+  function renderSavedActions(dialog) {
+    const next = plan.nextItem(save.plan);
+    if (!next) {
+      return el('div', { className: 'dialog-actions' },
+        el('button', {
           type: 'button',
           className: 'btn btn-primary',
-          onClick: () => openSession(nextTarget.lc, nextTarget.mode),
-        }, 'Next')
-        : null,
+          onClick: () => dialog.close(),
+        }, 'Plan done')
+      );
+    }
+    const closeFirst = ['quiz', 'drill', 'mock'].includes(next.kind);
+    return el('div', { className: 'dialog-actions' },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (closeFirst) dialog.close();
+          startItem(next);
+        },
+      }, 'Next'),
       el('button', {
         type: 'button',
         className: 'btn btn-secondary',
@@ -1139,57 +1198,73 @@
     );
   }
 
-  function renderSessionSaved(dialog, body, problem, modeUsed, outcome) {
+  function buildSolutionsNote(problem, modeUsed, resultUsed) {
+    const show = modeUsed === 'cold' &&
+      (resultUsed === 'hint' || resultUsed === 'solution');
+    if (!show) return null;
+    return el('p', { className: 'saved-meta' },
+      el('a', {
+        className: 'inline-link',
+        href: solutionsUrl(problem.url),
+        target: '_blank',
+        rel: 'noopener',
+      }, 'Read solutions')
+    );
+  }
+
+  function buildSavedNotes(problem, info) {
+    const { modeUsed, resultUsed, guess, guessOk, ratingChange } = info;
+    const topicsText = problem.topics && problem.topics.length
+      ? problem.topics.join(', ')
+      : problem.topic;
+    const levelText = ratingChange
+      ? `Unseen level ${ratingChange.before} \u2192 ${ratingChange.after}`
+      : null;
+
+    return [
+      modeUsed === 'cold'
+        ? el('p', { className: 'saved-meta' },
+          `It was: ${topicsText} · ${problem.pattern}`)
+        : null,
+      modeUsed === 'cold' && guess
+        ? el('p', { className: 'saved-meta' },
+          `Your idea: ${guess} ${guessOk ? '\u2713' : '\u2717'}`)
+        : null,
+      levelText ? el('p', { className: 'saved-meta' }, levelText) : null,
+      buildSolutionsNote(problem, modeUsed, resultUsed),
+    ];
+  }
+
+  function renderSessionSaved(dialog, body, problem, info) {
     body.replaceChildren();
-    const nextScheduleText = outcome.due == null
+    const due = info.outcome.due;
+    const nextScheduleText = due == null
       ? "Done. It won't come back."
-      : `Next re-solve: ${fmtDate(outcome.due)} · ${fmtInDays(outcome.due)}`;
-    const savedHeading = el('p', { className: 'saved-title', tabIndex: '-1' }, 'Saved.');
+      : `Next re-solve: ${fmtDate(due)} · ${fmtInDays(due)}`;
+    const savedHeading = el('p', {
+      className: 'saved-title',
+      tabIndex: '-1',
+    }, 'Saved.');
+    const followUp = problem.followUp
+      ? el('div', { className: 'followup-box' },
+        el('strong', null, 'Interviewers often ask next:'),
+        problem.followUp
+      )
+      : null;
 
     body.appendChild(
       el('div', { className: 'saved-summary' },
         savedHeading,
         el('p', { className: 'saved-meta' }, nextScheduleText),
-        modeUsed === 'cold'
-          ? el('p', { className: 'saved-meta' }, `It was: ${problem.topic} · ${problem.pattern}`)
-          : null,
-        problem.followUp
-          ? el('div', { className: 'followup-box' },
-            el('strong', null, 'Interviewers often ask next:'),
-            problem.followUp
-          )
-          : null,
-        renderSavedActions(dialog, nextTodayTarget())
+        ...buildSavedNotes(problem, info),
+        followUp,
+        renderSavedActions(dialog)
       )
     );
     savedHeading.focus();
   }
 
   /* Mock Dialog */
-
-  function pickMockProblems() {
-    const reviewPool = [];
-    for (const p of catalog.values()) {
-      if (p.core === null) continue;
-      const entry = save.problems[p.lc];
-      if (entry && entry.attempts.length > 0 && (entry.box == null || entry.box <= 2)) {
-        reviewPool.push(p);
-      }
-    }
-    let first = null;
-    if (reviewPool.length > 0) {
-      first = reviewPool[Math.floor(Math.random() * reviewPool.length)];
-    } else {
-      const nextNew = nextUnattemptedCoreLcs(1);
-      if (nextNew.length > 0) first = getProblem(nextNew[0]);
-      else if (coreOrder.length > 0) first = getProblem(coreOrder[Math.floor(Math.random() * coreOrder.length)]);
-    }
-
-    const coldLc = save.today ? save.today.coldLc : null;
-    const secondLc = pickColdLc(save.settings.coldBand, coldLc);
-    const second = secondLc != null ? getProblem(secondLc) : null;
-    return [first, second].filter(Boolean);
-  }
 
   function renderMockProblemCard(item, onPick) {
     const p = item.problem;
@@ -1227,18 +1302,81 @@
     mockTimerId = window.setInterval(syncCountdown, 1000);
   }
 
-  function saveMockResults(dialog, items, startedAt) {
-    const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000 / 2));
+  function saveMockResults(dialog, items, startedAt, mockItem) {
+    const perItemMs = (Date.now() - startedAt) / Math.max(1, items.length);
+    const mins = Math.max(1, Math.round(perItemMs / 60000));
+    let ratingBefore = null;
+    let ratingAfter = null;
     for (const item of items) {
       if (!item.result) continue;
-      store.logAttempt(save, item.problem.lc, { result: item.result, minutes: mins, mode: 'mock' }, storeCtx());
+      const { ratingChange } = logAndRateAttempt(item.problem, {
+        result: item.result,
+        minutes: mins,
+        mode: 'mock',
+      });
+      if (ratingChange) {
+        if (ratingBefore === null) ratingBefore = ratingChange.before;
+        ratingAfter = ratingChange.after;
+      }
     }
+    if (mockItem) mockItem.done = true;
     commit();
     dialog.close();
-    announce('Saved.');
+    if (ratingBefore !== null) {
+      announce(`Saved. Unseen level ${ratingBefore} \u2192 ${ratingAfter}.`);
+    } else {
+      announce('Saved.');
+    }
   }
 
-  function openMockDialog() {
+  function resolveMockItems(mockItem) {
+    const hasLcs = mockItem &&
+      Array.isArray(mockItem.lcs) &&
+      mockItem.lcs.length > 0;
+    const lcs = hasLcs
+      ? mockItem.lcs
+      : plan.pickMock(planCtx(), `${today()}:mock-extra`);
+    return lcs
+      .map((lc) => getProblem(lc))
+      .filter(Boolean)
+      .map((problem) => ({ problem, result: null }));
+  }
+
+  function buildMockTimerPanel(timerValue) {
+    return el('div', { className: 'timer-panel' },
+      el('div', { className: 'timer-row' },
+        timerValue,
+        el('span', { className: 'meta' }, 'No hints')
+      )
+    );
+  }
+
+  function buildMockBody(dialog, items, timerValue, startedAt, mockItem) {
+    const saveLabel = items.length > 1 ? 'Save both' : 'Save';
+    const saveBtn = el('button', {
+      type: 'button', className: 'btn btn-primary', disabled: true,
+    }, saveLabel);
+    saveBtn.addEventListener(
+      'click',
+      () => saveMockResults(dialog, items, startedAt, mockItem)
+    );
+    return el('div', { className: 'dialog-body' },
+      buildMockTimerPanel(timerValue),
+      ...items.map((item) => renderMockProblemCard(item, () => {
+        saveBtn.disabled = items.every((it) => !it.result);
+      })),
+      el('div', { className: 'dialog-actions' },
+        saveBtn,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost',
+          onClick: () => dialog.close(),
+        }, 'Cancel')
+      )
+    );
+  }
+
+  function openMockDialog(mockItem) {
     const dialog = document.getElementById('mock-dialog');
     const shell = document.getElementById('mock-dialog-shell');
     if (!dialog || !shell) return;
@@ -1246,28 +1384,21 @@
       window.clearInterval(mockTimerId);
       mockTimerId = null;
     }
-
-    const items = pickMockProblems().map((problem) => ({ problem, result: null }));
+    const items = resolveMockItems(mockItem);
+    if (items.length === 0) {
+      announce('No unseen problem fits right now.');
+      return;
+    }
     const startedAt = Date.now();
-    const timerValue = el('span', { className: 'timer-value tabular' }, '45:00');
-    const saveBtn = el('button', { type: 'button', className: 'btn btn-primary', disabled: true }, 'Save both');
-    saveBtn.addEventListener('click', () => saveMockResults(dialog, items, startedAt));
-
-    const body = el('div', { className: 'dialog-body' },
-      el('div', { className: 'timer-panel' }, el('div', { className: 'timer-row' }, timerValue, el('span', { className: 'meta' }, 'No hints'))),
-      ...items.map((item) => renderMockProblemCard(item, () => {
-        saveBtn.disabled = items.every((it) => !it.result);
-      })),
-      el('div', { className: 'dialog-actions' },
-        saveBtn,
-        el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => dialog.close() }, 'Cancel')
-      )
+    const timerValue = el(
+      'span', { className: 'timer-value tabular' }, '45:00'
     );
-
-    shell.replaceChildren(
-      dialogHeader('mock-title', 'Mock interview', '2 problems · 45 minutes', [], () => dialog.close()),
-      body
+    const body = buildMockBody(dialog, items, timerValue, startedAt, mockItem);
+    const head = dialogHeader(
+      'mock-title', 'Mock interview',
+      '2 problems · 45 minutes', [], () => dialog.close()
     );
+    shell.replaceChildren(head, body);
     startMockCountdown(timerValue, startedAt);
     dialog.showModal();
   }
@@ -1340,39 +1471,92 @@
     );
   }
 
-  function buildNewPerDaySetting() {
-    return buildSegmented(
-      [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) })),
-      () => save.settings.newPerDay,
-      (val) => {
-        save.settings.newPerDay = val;
-        syncNewPerDayToday();
-        commit();
-      },
-      'New problems per day'
-    );
+  function applyPlanSettingChange(planStatusEl) {
+    if (isPlanUntouched()) {
+      save.plan = plan.build(planCtx());
+      if (planStatusEl) planStatusEl.hidden = true;
+      commit();
+      return;
+    }
+    if (planStatusEl) {
+      planStatusEl.textContent = 'Applies from tomorrow.';
+      planStatusEl.hidden = false;
+    }
+    commit();
+    announce('Applies from tomorrow.');
   }
 
-  function buildColdBandSetting() {
-    return buildSegmented(
-      COLD_BANDS.map((band) => ({
-        value: band,
-        label: `${band[0]}\u2013${band[1]}`,
-        match: (cur) => Array.isArray(cur) && cur[0] === band[0] && cur[1] === band[1],
-      })),
-      () => save.settings.coldBand,
-      (band) => {
-        save.settings.coldBand = [band[0], band[1]];
-        const t = today();
-        if (save.today && save.today.date === t) {
-          const curCold = save.today.coldLc != null ? getProblem(save.today.coldLc) : null;
-          const coldDoneToday = curCold && latestAttemptOn(curCold.lc, t) !== null;
-          const outOfBand = !curCold || curCold.elo == null || curCold.elo < band[0] || curCold.elo > band[1];
-          if (!coldDoneToday && outOfBand) save.today.coldLc = pickColdLc(save.settings.coldBand);
-        }
-        commit();
+  function buildMinutesSetting(planStatusEl) {
+    const cur = save.settings.minutes || 180;
+    const opts = MINUTE_OPTIONS.some((o) => o.value === cur)
+      ? MINUTE_OPTIONS
+      : MINUTE_OPTIONS
+        .concat([{ value: cur, label: `${cur} min` }])
+        .sort((a, b) => a.value - b.value);
+    return el('select', {
+      id: 'setting-minutes',
+      className: 'select',
+      onChange: (e) => {
+        save.settings.minutes = Number(e.target.value);
+        applyPlanSettingChange(planStatusEl);
       },
-      'Unseen problem rating'
+    }, opts.map((opt) => el('option', {
+      value: String(opt.value),
+      selected: opt.value === cur,
+    }, opt.label)));
+  }
+
+  function isValidDateInput(val) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+    if (!m) return false;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y &&
+      dt.getUTCMonth() === mo - 1 &&
+      dt.getUTCDate() === d;
+  }
+
+  function bindInterviewDate(dateInput, clearBtn, planStatusEl) {
+    dateInput.addEventListener('change', (e) => {
+      const val = e.target.value;
+      save.settings.interviewDate = val && isValidDateInput(val) ? val : null;
+      clearBtn.disabled = !save.settings.interviewDate;
+      applyPlanSettingChange(planStatusEl);
+    });
+    clearBtn.addEventListener('click', () => {
+      dateInput.value = '';
+      save.settings.interviewDate = null;
+      clearBtn.disabled = true;
+      applyPlanSettingChange(planStatusEl);
+    });
+  }
+
+  function buildInterviewDateSetting(planStatusEl) {
+    const clearBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-secondary btn-sm',
+      disabled: !save.settings.interviewDate,
+    }, 'Clear');
+    const dateInput = el('input', {
+      id: 'setting-interview-date',
+      type: 'date',
+      className: 'input',
+      value: save.settings.interviewDate || '',
+      'aria-describedby': 'setting-interview-help',
+    });
+    bindInterviewDate(dateInput, clearBtn, planStatusEl);
+    return el('div', { className: 'setting-field-group' },
+      el('div', { className: 'date-row' }, dateInput, clearBtn),
+      el('p', {
+        id: 'setting-interview-help',
+        className: 'meta',
+        style: { margin: '0' },
+      },
+      'Optional. The plan moves toward unseen problems and mocks ' +
+        'as the date gets close.'
+      )
     );
   }
 
@@ -1385,7 +1569,7 @@
       const imported = store.parseImport(parsed, storeCtx());
       if (!window.confirm('Replace your progress with this file?')) return;
       save = imported;
-      ensureToday();
+      ensurePlan();
       applyTheme();
       commit();
       statusMsg.hidden = true;
@@ -1401,7 +1585,7 @@
   function handleResetSave(dialog) {
     if (!window.confirm('Reset all progress? Export a save first if you want a copy.')) return;
     save = store.emptySave();
-    ensureToday();
+    ensurePlan();
     applyTheme();
     commit();
     dialog.close();
@@ -1438,8 +1622,35 @@
     );
   }
 
-  function settingRow(label, control) {
-    return el('div', { className: 'setting-row' }, el('span', { className: 'setting-label' }, label), control);
+  function settingRow(label, control, htmlFor) {
+    const labelEl = htmlFor
+      ? el('label', { className: 'setting-label', htmlFor }, label)
+      : el('span', { className: 'setting-label' }, label);
+    return el('div', { className: 'setting-row' }, labelEl, control);
+  }
+
+  function buildSettingsBody(dialog) {
+    const planStatusEl = el('p', {
+      className: 'meta', hidden: true, style: { margin: '0' },
+    });
+    const minutesRow = settingRow(
+      'Daily time', buildMinutesSetting(planStatusEl), 'setting-minutes'
+    );
+    const dateRow = settingRow(
+      'Interview date',
+      buildInterviewDateSetting(planStatusEl),
+      'setting-interview-date'
+    );
+    const note = 'Saved in this browser. ' +
+      'Export a save to move it to another device.';
+    return el('div', { className: 'dialog-body' },
+      settingRow('Theme', buildThemeSetting()),
+      minutesRow,
+      dateRow,
+      planStatusEl,
+      buildDataSettings(dialog),
+      el('p', { className: 'tiny', style: { margin: '0' } }, note)
+    );
   }
 
   function openSettingsDialog() {
@@ -1447,19 +1658,9 @@
     const shell = document.getElementById('settings-dialog-shell');
     if (!dialog || !shell) return;
 
-    const body = el('div', { className: 'dialog-body' },
-      settingRow('Theme', buildThemeSetting()),
-      settingRow('New problems per day', buildNewPerDaySetting()),
-      settingRow('Unseen problem rating', buildColdBandSetting()),
-      buildDataSettings(dialog),
-      el('p', { className: 'tiny', style: { margin: '0' } },
-        'Saved in this browser. Export a save to move it to another device.'
-      )
-    );
-
     shell.replaceChildren(
       dialogHeader('settings-title', 'Settings', null, [], () => dialog.close()),
-      body
+      buildSettingsBody(dialog)
     );
     dialog.showModal();
   }
@@ -1467,6 +1668,7 @@
   /* Navigation & Lifecycle */
 
   function render() {
+    ensurePlan();
     refreshTopBar();
     const main = document.getElementById('main-content');
     if (!main) return;
@@ -1474,11 +1676,9 @@
 
     const { route, param } = parseRoute();
     const views = window.DSA && window.DSA.views;
-    if (route !== 'today' && views && views[route] && typeof views[route].render === 'function') {
+    if (views && views[route] && typeof views[route].render === 'function') {
       views[route].render(main, param);
-      return;
     }
-    renderToday(main);
   }
 
   function commit() {
@@ -1492,21 +1692,35 @@
     else window.location.hash = normalized;
   }
 
+  function restoreTodayFocus() {
+    const active = document.activeElement;
+    const focused = active && active.closest
+      ? active.closest('[data-plan-key]')
+      : null;
+    const planKey = focused ? focused.dataset.planKey : null;
+    render();
+    if (planKey) {
+      const btn = document.querySelector(`[data-plan-key="${planKey}"]`);
+      if (btn) btn.focus();
+    }
+  }
+
   function bindDialogClose(id) {
     const dialog = document.getElementById(id);
     if (!dialog) return;
     setupLightDismissFallback(dialog);
     dialog.addEventListener('close', () => {
       dialog.returnValue = '';
-      if (id === 'session-dialog' && sessionTimerId) {
-        window.clearInterval(sessionTimerId);
-        sessionTimerId = null;
-      }
+      if (id === 'session-dialog') clearSessionTimer();
       if (id === 'mock-dialog' && mockTimerId) {
         window.clearInterval(mockTimerId);
         mockTimerId = null;
       }
       updateSessionPill();
+      const isPlanDialog = id === 'session-dialog' || id === 'drill-dialog';
+      if (isPlanDialog && parseRoute().route === 'today') {
+        restoreTodayFocus();
+      }
     });
   }
 
@@ -1519,11 +1733,10 @@
     window.addEventListener('storage', (e) => {
       if (e.key !== store.KEY_V2) return;
       save = store.load(storeCtx());
-      ensureToday();
+      ensurePlan();
       render();
     });
     window.addEventListener('hashchange', () => {
-      showAllDue = false;
       render();
     });
   }
@@ -1542,15 +1755,21 @@
     const pill = document.getElementById('session-pill');
     if (pill) {
       pill.addEventListener('click', () => {
-        if (save.session) openSession(save.session.lc, save.session.mode);
+        const s = save.session;
+        if (s) openSession(s.lc, s.mode, s.planKey);
       });
     }
-    for (const id of ['session-dialog', 'mock-dialog', 'settings-dialog']) bindDialogClose(id);
+    const dialogIds = [
+      'session-dialog', 'drill-dialog', 'mock-dialog', 'settings-dialog',
+    ];
+    for (const id of dialogIds) {
+      bindDialogClose(id);
+    }
     bindGlobalEvents();
   }
 
   function init() {
-    ensureToday();
+    ensurePlan();
     bindChrome();
     render();
   }
@@ -1565,8 +1784,14 @@
       return save;
     },
     today,
+    planCtx,
+    getProblem,
     commit,
     openSession,
+    startItem,
+    addUnseen,
+    onQuizRoundDone,
+    openMockDialog,
     go,
   };
 
@@ -1574,10 +1799,17 @@
     el,
     statusDot,
     levelChip,
+    ratingChip,
+    resultChip,
+    checkSvg,
+    dialogHeader,
+    buildLeetCodeLink,
+    solutionsUrl,
     problemRow,
     resultLabel,
     fmtDate,
     fmtAgo,
+    fmtDuration,
     announce,
   };
 

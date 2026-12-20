@@ -13,9 +13,38 @@
   };
   const VALID_RESULTS = new Set(['alone', 'slow', 'hint', 'solution']);
   const VALID_THEMES = new Set(['system', 'light', 'dark']);
+  const SCORES = { alone: 1, slow: 0.6, hint: 0.3, solution: 0 };
+  const RATING_MIN = 800;
+  const RATING_MAX = 3200;
+  const MAX_HIST = 180;
+  const MAX_DRILLS = 2000;
 
   function isPlainObject(v) {
     return v !== null && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  function isFiniteNumber(v) {
+    return typeof v === 'number' && Number.isFinite(v);
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  function toNumericLc(lc) {
+    if (isFiniteNumber(lc)) return lc;
+    if (typeof lc === 'string' && lc.trim() !== '') return Number(lc);
+    return NaN;
+  }
+
+  function cloneValue(v) {
+    if (Array.isArray(v)) return v.map(cloneValue);
+    if (isPlainObject(v)) {
+      const out = {};
+      for (const [k, val] of Object.entries(v)) out[k] = cloneValue(val);
+      return out;
+    }
+    return v;
   }
 
   function isIsoDate(s) {
@@ -71,14 +100,13 @@
       activity: {},
       settings: {
         theme: 'system',
-        newPerDay: 3,
-        coldBand: [1500, 1900],
+        minutes: 180,
+        interviewDate: null,
       },
-      today: {
-        date: null,
-        newLcs: [],
-        coldLc: null,
-      },
+      rating: { r: 1500, n: 0, hist: [] },
+      drills: [],
+      seen: [],
+      plan: null,
       session: null,
     };
   }
@@ -95,12 +123,31 @@
   function resolveLc(idToLc, rawId) {
     if (!idToLc || typeof idToLc.get !== 'function') return null;
     if (idToLc.has(rawId)) return idToLc.get(rawId);
-    // JSON object keys from v1.progress are strings, while DSA_PROBLEMS ids are numbers.
+    // JSON object keys from v1.progress are strings, while DSA_PROBLEMS ids
+    // are numbers.
     const num = Number(rawId);
     if (rawId !== '' && Number.isFinite(num) && idToLc.has(num)) {
       return idToLc.get(num);
     }
     return null;
+  }
+
+  function mergeV1Entry(grouped, lc, rawEntry) {
+    const hasOwn = Object.prototype.hasOwnProperty;
+    const status = hasOwn.call(V1_PRIORITY, rawEntry.status)
+      ? rawEntry.status
+      : 'Todo';
+    const note = typeof rawEntry.notes === 'string'
+      ? rawEntry.notes.trim()
+      : '';
+
+    let acc = grouped.get(lc);
+    if (!acc) {
+      acc = { status: 'Todo', notes: [] };
+      grouped.set(lc, acc);
+    }
+    if (V1_PRIORITY[status] > V1_PRIORITY[acc.status]) acc.status = status;
+    if (note && !acc.notes.includes(note)) acc.notes.push(note);
   }
 
   function groupV1Entries(progress, idToLc) {
@@ -109,23 +156,7 @@
       if (!isPlainObject(rawEntry)) continue;
       const lc = resolveLc(idToLc, rawId);
       if (lc == null) continue;
-
-      const status = Object.prototype.hasOwnProperty.call(V1_PRIORITY, rawEntry.status)
-        ? rawEntry.status
-        : 'Todo';
-      const note = typeof rawEntry.notes === 'string' ? rawEntry.notes.trim() : '';
-
-      let acc = grouped.get(lc);
-      if (!acc) {
-        acc = { status: 'Todo', notes: [] };
-        grouped.set(lc, acc);
-      }
-      if (V1_PRIORITY[status] > V1_PRIORITY[acc.status]) {
-        acc.status = status;
-      }
-      if (note && !acc.notes.includes(note)) {
-        acc.notes.push(note);
-      }
+      mergeV1Entry(grouped, lc, rawEntry);
     }
     return grouped;
   }
@@ -145,6 +176,58 @@
     }
   }
 
+  function migrateV1Entry(lc, info, ctx, lists) {
+    const clue = info.notes.join(' \u00b7 ');
+    if (info.status === 'Todo') {
+      if (!clue) return null;
+      return { attempts: [], box: null, due: null, clue, mistake: '' };
+    }
+
+    let box = 0;
+    let due = null;
+    if (info.status === 'Re-solve') {
+      due = ctx.today;
+    } else if (info.status === 'Needed Hint') {
+      lists.neededHintLcs.push(lc);
+    } else {
+      box = 1;
+      if (ctx.isCore(lc)) lists.coreSolvedLcs.push(lc);
+    }
+
+    const attempt = {
+      d: ctx.attemptDate,
+      r: v1StatusToResult(info.status),
+      legacy: true,
+    };
+    return { attempts: [attempt], box, due, clue, mistake: '' };
+  }
+
+  function migrateV1Progress(progress, save, ctx) {
+    const grouped = groupV1Entries(progress, ctx.idToLc);
+    const lists = { neededHintLcs: [], coreSolvedLcs: [] };
+
+    for (const [lc, info] of grouped.entries()) {
+      const entry = migrateV1Entry(lc, info, ctx, lists);
+      if (entry) save.problems[lc] = entry;
+    }
+
+    spreadDueDates(
+      save,
+      lists.neededHintLcs,
+      lists.coreSolvedLcs,
+      ctx.today
+    );
+  }
+
+  function migrateV1Activity(v1, save, lastActive) {
+    const streakDays = Math.floor(Number(v1.streakDays) || 0);
+    if (streakDays > 0 && lastActive) {
+      for (let i = 0; i < streakDays; i += 1) {
+        save.activity[addDays(lastActive, -i)] = 1;
+      }
+    }
+  }
+
   function migrateV1(v1, ctx) {
     const save = emptySave();
     if (!isPlainObject(v1)) return save;
@@ -152,53 +235,21 @@
     const today = (ctx && ctx.today) || todayIso();
     const isCore = (ctx && ctx.isCore) || (() => false);
     const idToLc = ctx && ctx.idToLc;
-    const lastActive = isIsoDate(v1.lastActiveDate) ? v1.lastActiveDate : null;
+    const lastActive = isIsoDate(v1.lastActiveDate)
+      ? v1.lastActiveDate
+      : null;
     const attemptDate = lastActive || today;
 
     if (isPlainObject(v1.progress)) {
-      const grouped = groupV1Entries(v1.progress, idToLc);
-      const neededHintLcs = [];
-      const coreSolvedLcs = [];
-
-      for (const [lc, info] of grouped.entries()) {
-        const clue = info.notes.join(' \u00b7 ');
-        if (info.status === 'Todo') {
-          if (clue) {
-            save.problems[lc] = { attempts: [], box: null, due: null, clue, mistake: '' };
-          }
-          continue;
-        }
-
-        let box = 0;
-        let due = null;
-        if (info.status === 'Re-solve') {
-          due = today;
-        } else if (info.status === 'Needed Hint') {
-          neededHintLcs.push(lc);
-        } else {
-          box = 1;
-          if (isCore(lc)) coreSolvedLcs.push(lc);
-        }
-
-        save.problems[lc] = {
-          attempts: [{ d: attemptDate, r: v1StatusToResult(info.status), legacy: true }],
-          box,
-          due,
-          clue,
-          mistake: '',
-        };
-      }
-
-      spreadDueDates(save, neededHintLcs, coreSolvedLcs, today);
+      migrateV1Progress(v1.progress, save, {
+        today,
+        isCore,
+        idToLc,
+        attemptDate,
+      });
     }
 
-    const streakDays = Math.floor(Number(v1.streakDays) || 0);
-    if (streakDays > 0 && lastActive) {
-      for (let i = 0; i < streakDays; i += 1) {
-        save.activity[addDays(lastActive, -i)] = 1;
-      }
-    }
-
+    migrateV1Activity(v1, save, lastActive);
     save.settings.theme = v1.theme === 'light' ? 'light' : 'system';
     return save;
   }
@@ -217,10 +268,14 @@
   }
 
   function assertV2Fields(obj) {
-    if (!isPlainObject(obj) || obj.version !== 2 || !isPlainObject(obj.problems)) {
+    if (
+      !isPlainObject(obj) ||
+      obj.version !== 2 ||
+      !isPlainObject(obj.problems)
+    ) {
       throw new Error('Invalid v2 save');
     }
-    const objectFields = ['quiz', 'activity', 'settings', 'today'];
+    const objectFields = ['quiz', 'activity', 'settings'];
     for (const key of objectFields) {
       if (obj[key] !== undefined && !isPlainObject(obj[key])) {
         throw new Error('Invalid ' + key + ' field');
@@ -229,7 +284,11 @@
     if (obj.quizHistory !== undefined && !Array.isArray(obj.quizHistory)) {
       throw new Error('Invalid quizHistory field');
     }
-    if (obj.session !== undefined && obj.session !== null && !isPlainObject(obj.session)) {
+    if (
+      obj.session !== undefined &&
+      obj.session !== null &&
+      !isPlainObject(obj.session)
+    ) {
       throw new Error('Invalid session field');
     }
   }
@@ -237,30 +296,73 @@
   function applyV2Settings(raw, settings) {
     if (!raw) return;
     if (VALID_THEMES.has(raw.theme)) settings.theme = raw.theme;
-    const npd = Number(raw.newPerDay);
-    if (Number.isFinite(npd) && npd >= 1) settings.newPerDay = npd;
     if (
-      Array.isArray(raw.coldBand) &&
-      raw.coldBand.length === 2 &&
-      Number.isFinite(Number(raw.coldBand[0])) &&
-      Number.isFinite(Number(raw.coldBand[1]))
+      Number.isInteger(raw.minutes) &&
+      raw.minutes >= 30 &&
+      raw.minutes <= 480
     ) {
-      settings.coldBand = [Number(raw.coldBand[0]), Number(raw.coldBand[1])];
+      settings.minutes = raw.minutes;
+    }
+    if (isIsoDate(raw.interviewDate)) {
+      settings.interviewDate = raw.interviewDate;
     }
   }
 
-  function normalizeV2(obj) {
-    assertV2Fields(obj);
-    const save = emptySave();
+  function normalizeRating(raw, rating) {
+    if (!isPlainObject(raw)) return;
+    if (isFiniteNumber(raw.r)) rating.r = clamp(raw.r, RATING_MIN, RATING_MAX);
+    if (Number.isInteger(raw.n) && raw.n >= 0) rating.n = raw.n;
+    if (Array.isArray(raw.hist)) {
+      rating.hist = raw.hist
+        .filter((p) => (
+          Array.isArray(p) &&
+          p.length === 2 &&
+          isIsoDate(p[0]) &&
+          isFiniteNumber(p[1])
+        ))
+        .slice(-MAX_HIST)
+        .map((p) => [p[0], p[1]]);
+    }
+  }
 
-    for (const [lc, entry] of Object.entries(obj.problems)) {
+  function normalizeExtras(obj, save) {
+    normalizeRating(obj.rating, save.rating);
+    if (Array.isArray(obj.drills)) {
+      save.drills = obj.drills
+        .filter((d) => (
+          isPlainObject(d) && isIsoDate(d.d) && isFiniteNumber(d.lc)
+        ))
+        .slice(-MAX_DRILLS)
+        .map((d) => ({
+          d: d.d,
+          lc: d.lc,
+          g: typeof d.g === 'string' && d.g ? d.g : null,
+          ok: Boolean(d.ok),
+        }));
+    }
+    if (Array.isArray(obj.seen)) {
+      save.seen = [...new Set(obj.seen.filter(isFiniteNumber))];
+    }
+    if (
+      isPlainObject(obj.plan) &&
+      isIsoDate(obj.plan.date) &&
+      Array.isArray(obj.plan.items)
+    ) {
+      save.plan = cloneValue(obj.plan);
+    }
+  }
+
+  function normalizeV2Problems(rawProblems, problems) {
+    for (const [lc, entry] of Object.entries(rawProblems)) {
       if (!isPlainObject(entry)) throw new Error('Invalid problem entry');
       if (entry.attempts !== undefined && !Array.isArray(entry.attempts)) {
         throw new Error('Invalid attempts array');
       }
-      save.problems[lc] = cloneProblemEntry(entry);
+      problems[lc] = cloneProblemEntry(entry);
     }
+  }
 
+  function normalizeV2Quiz(obj, save) {
     if (obj.quiz) {
       for (const [lc, q] of Object.entries(obj.quiz)) {
         if (!isPlainObject(q)) continue;
@@ -278,26 +380,27 @@
         .slice(-200)
         .map((item) => ({ d: item.d, ok: Boolean(item.ok) }));
     }
+  }
 
-    if (obj.activity) {
-      for (const [d, count] of Object.entries(obj.activity)) {
-        const n = Number(count);
-        if (isIsoDate(d) && Number.isFinite(n) && n > 0) save.activity[d] = n;
-      }
+  function normalizeV2Activity(rawActivity, activity) {
+    if (!rawActivity) return;
+    for (const [d, count] of Object.entries(rawActivity)) {
+      const n = Number(count);
+      if (isIsoDate(d) && Number.isFinite(n) && n > 0) activity[d] = n;
     }
+  }
 
+  function normalizeV2(obj) {
+    assertV2Fields(obj);
+    const save = emptySave();
+    normalizeV2Problems(obj.problems, save.problems);
+    normalizeV2Quiz(obj, save);
+    normalizeV2Activity(obj.activity, save.activity);
     applyV2Settings(obj.settings, save.settings);
-
-    if (obj.today) {
-      save.today.date = isIsoDate(obj.today.date) ? obj.today.date : null;
-      save.today.newLcs = Array.isArray(obj.today.newLcs) ? obj.today.newLcs.slice() : [];
-      save.today.coldLc = obj.today.coldLc !== undefined ? obj.today.coldLc : null;
-    }
-
+    normalizeExtras(obj, save);
     if (isPlainObject(obj.session)) {
       save.session = { ...obj.session };
     }
-
     return save;
   }
 
@@ -308,7 +411,10 @@
     if (obj.version === 2) {
       return normalizeV2(obj);
     }
-    if ((obj.version === undefined || obj.version === 1) && isPlainObject(obj.progress)) {
+    if (
+      (obj.version === undefined || obj.version === 1) &&
+      isPlainObject(obj.progress)
+    ) {
       return migrateV1(obj, ctx);
     }
     throw new Error('Invalid save file');
@@ -377,6 +483,34 @@
     return 0;
   }
 
+  function ensureProblemEntry(save, lc) {
+    if (!save.problems || typeof save.problems !== 'object') save.problems = {};
+    let entry = save.problems[lc];
+    if (!entry) {
+      entry = { attempts: [], box: null, due: null, clue: '', mistake: '' };
+      save.problems[lc] = entry;
+    }
+    if (!Array.isArray(entry.attempts)) entry.attempts = [];
+    return entry;
+  }
+
+  function buildAttemptRecord(today, result, info) {
+    const attempt = { d: today, r: result };
+    if (info.minutes != null && Number.isFinite(Number(info.minutes))) {
+      attempt.m = Number(info.minutes);
+    }
+    if (info.mode) {
+      attempt.mode = info.mode;
+    }
+    if (typeof info.guess === 'string' && info.guess) {
+      attempt.g = info.guess;
+    }
+    if (typeof info.guessOk === 'boolean') {
+      attempt.gok = info.guessOk;
+    }
+    return attempt;
+  }
+
   function logAttempt(save, lc, attemptInfo, ctx) {
     const info = attemptInfo || {};
     const result = info.result;
@@ -386,29 +520,15 @@
 
     const today = (ctx && ctx.today) || todayIso();
     const isCore = (ctx && ctx.isCore) || (() => false);
-
-    if (!save.problems || typeof save.problems !== 'object') save.problems = {};
-    let entry = save.problems[lc];
-    if (!entry) {
-      entry = { attempts: [], box: null, due: null, clue: '', mistake: '' };
-      save.problems[lc] = entry;
-    }
-    if (!Array.isArray(entry.attempts)) entry.attempts = [];
-
+    const entry = ensureProblemEntry(save, lc);
     const prev = typeof entry.box === 'number' ? entry.box : null;
     const box = nextBox(prev, result);
     // Non-core problems solved alone never return to the re-solve queue.
-    const due = !isCore(lc) && result === 'alone' ? null : addDays(today, INTERVALS[box]);
+    const due = !isCore(lc) && result === 'alone'
+      ? null
+      : addDays(today, INTERVALS[box]);
 
-    const attempt = { d: today, r: result };
-    if (info.minutes != null && Number.isFinite(Number(info.minutes))) {
-      attempt.m = Number(info.minutes);
-    }
-    if (info.mode) {
-      attempt.mode = info.mode;
-    }
-
-    entry.attempts.push(attempt);
+    entry.attempts.push(buildAttemptRecord(today, result, info));
     entry.box = box;
     entry.due = due;
     if (info.clue != null) entry.clue = String(info.clue);
@@ -498,11 +618,70 @@
     }
   }
 
+  function expectedScore(r, elo) {
+    return 1 / (1 + Math.pow(10, (elo - r) / 400));
+  }
+
+  function updateRatingHist(hist, d, after) {
+    const idx = hist.findIndex((p) => Array.isArray(p) && p[0] === d);
+    if (idx >= 0) hist[idx] = [d, after];
+    else hist.push([d, after]);
+    if (hist.length > MAX_HIST) hist.splice(0, hist.length - MAX_HIST);
+  }
+
+  function rateUnseen(save, elo, result, today) {
+    if (!VALID_RESULTS.has(result)) {
+      throw new Error('Invalid attempt result: ' + result);
+    }
+    const d = today || todayIso();
+    if (!isPlainObject(save.rating)) save.rating = { r: 1500, n: 0, hist: [] };
+    if (!Array.isArray(save.rating.hist)) save.rating.hist = [];
+
+    const before = isFiniteNumber(save.rating.r) ? save.rating.r : 1500;
+    const rawN = save.rating.n;
+    const n = Number.isInteger(rawN) && rawN >= 0 ? rawN : 0;
+    const k = n < 5 ? 64 : n < 20 ? 40 : 24;
+    const after = clamp(
+      Math.round(before + k * (SCORES[result] - expectedScore(before, elo))),
+      RATING_MIN,
+      RATING_MAX
+    );
+
+    save.rating.r = after;
+    save.rating.n = n + 1;
+    updateRatingHist(save.rating.hist, d, after);
+
+    return { before, after };
+  }
+
+  function recordDrill(save, drillInfo, today) {
+    const info = drillInfo || {};
+    const d = today || todayIso();
+    if (!Array.isArray(save.drills)) save.drills = [];
+    if (!isPlainObject(save.activity)) save.activity = {};
+
+    const numLc = toNumericLc(info.lc);
+    const lc = Number.isFinite(numLc) ? numLc : info.lc;
+    save.drills.push({ d, lc, g: info.guess || null, ok: Boolean(info.ok) });
+    if (save.drills.length > MAX_DRILLS) {
+      save.drills.splice(0, save.drills.length - MAX_DRILLS);
+    }
+    save.activity[d] = (save.activity[d] || 0) + 1;
+  }
+
+  function markSeen(save, lc) {
+    const num = toNumericLc(lc);
+    if (!Number.isFinite(num)) return;
+    if (!Array.isArray(save.seen)) save.seen = [];
+    if (!save.seen.includes(num)) save.seen.push(num);
+  }
+
   window.DSA = window.DSA || {};
   window.DSA.store = {
     KEY_V1,
     KEY_V2,
     INTERVALS,
+    SCORES,
     todayIso,
     addDays,
     daysBetween,
@@ -516,5 +695,9 @@
     dueLcs,
     streak,
     recordQuiz,
+    expectedScore,
+    rateUnseen,
+    recordDrill,
+    markSeen,
   };
 })();

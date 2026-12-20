@@ -40,6 +40,7 @@ test('exposes exact section 3 API on window.DSA.store', () => {
     'KEY_V1',
     'KEY_V2',
     'INTERVALS',
+    'SCORES',
     'todayIso',
     'addDays',
     'daysBetween',
@@ -53,12 +54,17 @@ test('exposes exact section 3 API on window.DSA.store', () => {
     'dueLcs',
     'streak',
     'recordQuiz',
+    'expectedScore',
+    'rateUnseen',
+    'recordDrill',
+    'markSeen',
   ].sort();
 
   assert.deepEqual(Object.keys(store).sort(), expectedKeys);
   assert.equal(store.KEY_V1, 'dsa_speedrun_quest_save_v1');
   assert.equal(store.KEY_V2, 'dsa_speedrun_v2');
   assert.deepEqual(store.INTERVALS, [1, 3, 7, 21, 60, 120]);
+  assert.deepEqual(store.SCORES, { alone: 1, slow: 0.6, hint: 0.3, solution: 0 });
 });
 
 test('addDays handles month ends, leap years, year ends, and DST change dates', () => {
@@ -96,14 +102,21 @@ test('emptySave returns independent fresh v2 saves', () => {
     quiz: {},
     quizHistory: [],
     activity: {},
-    settings: { theme: 'system', newPerDay: 3, coldBand: [1500, 1900] },
-    today: { date: null, newLcs: [], coldLc: null },
+    settings: { theme: 'system', minutes: 180, interviewDate: null },
+    rating: { r: 1500, n: 0, hist: [] },
+    drills: [],
+    seen: [],
+    plan: null,
     session: null,
   });
   a.problems[1] = { attempts: [], box: null, due: null, clue: '', mistake: '' };
-  a.settings.coldBand[0] = 1300;
+  a.rating.hist.push(['2026-12-19', 1532]);
+  a.drills.push({ d: '2026-12-19', lc: 10, g: 'Trees', ok: true });
+  a.seen.push(99);
   assert.deepEqual(b.problems, {});
-  assert.deepEqual(b.settings.coldBand, [1500, 1900]);
+  assert.deepEqual(b.rating.hist, []);
+  assert.deepEqual(b.drills, []);
+  assert.deepEqual(b.seen, []);
 });
 
 test('migrateV1 implements steps 1-5 including grouping, spread, non-core, activity, and theme', () => {
@@ -467,6 +480,126 @@ test('parseImport accepts v1 and v2 and throws on garbage', () => {
   for (const bad of badInputs) {
     assert.throws(() => store.parseImport(bad, ctx), Error);
   }
+});
+
+test('parseImport ignores legacy today/newPerDay/coldBand and validates new v2 fields', () => {
+  const ctx = makeCtx([1], '2026-12-19', [[1, 1]]);
+  const legacy = {
+    version: 2,
+    problems: {},
+    settings: { theme: 'dark', newPerDay: 4, coldBand: [1300, 1700], minutes: 120, interviewDate: '2027-01-15' },
+    today: { date: '2026-12-19', newLcs: [1], coldLc: 1480 },
+  };
+  const norm = store.parseImport(legacy, ctx);
+  assert.equal('today' in norm, false);
+  assert.deepEqual(norm.settings, { theme: 'dark', minutes: 120, interviewDate: '2027-01-15' });
+
+  // Out-of-bounds and invalid new fields fall back to defaults
+  const messyHist = Array.from({ length: 190 }, (_, i) => [store.addDays('2026-01-01', i), 1500 + i]);
+  messyHist.push(['bad-date', 1600], ['2026-12-19', 'NaN']);
+  const messyDrills = Array.from({ length: 2005 }, (_, i) => ({
+    d: '2026-12-19', lc: 1000 + i, g: 'Trees', ok: i % 2 === 0,
+  }));
+  messyDrills.push({ d: 'bad', lc: 1 }, { d: '2026-12-19', lc: 'bad' });
+  const planInput = { date: '2026-12-19', items: [{ key: 'quiz', kind: 'quiz', est: 4, done: false }], extra: [] };
+
+  const cleaned = store.parseImport({
+    version: 2,
+    problems: {},
+    settings: { minutes: 15, interviewDate: '2026-02-30' },
+    rating: { r: 4000, n: -1, hist: messyHist },
+    drills: messyDrills,
+    seen: [10, 'bad', 10, 20, NaN],
+    plan: planInput,
+  }, ctx);
+
+  assert.equal(cleaned.settings.minutes, 180);
+  assert.equal(cleaned.settings.interviewDate, null);
+  assert.equal(cleaned.rating.r, 3200);
+  assert.equal(cleaned.rating.n, 0);
+  assert.equal(cleaned.rating.hist.length, 180);
+  assert.equal(cleaned.rating.hist[0][0], store.addDays('2026-01-01', 10));
+  assert.equal(cleaned.drills.length, 2000);
+  assert.equal(cleaned.drills[0].lc, 1005);
+  assert.deepEqual(cleaned.seen, [10, 20]);
+  assert.deepEqual(cleaned.plan, planInput);
+  planInput.items[0].done = true;
+  assert.equal(cleaned.plan.items[0].done, false);
+
+  const badPlan = store.parseImport({
+    version: 2,
+    problems: {},
+    plan: { date: 'not-iso', items: [] },
+  }, ctx);
+  assert.equal(badPlan.plan, null);
+});
+
+test('logAttempt copies guess and guessOk when given', () => {
+  const save = store.emptySave();
+  const ctx = makeCtx([], '2026-12-19');
+  store.logAttempt(save, 1480, { result: 'alone', mode: 'cold', guess: 'Arrays & Hashing', guessOk: true }, ctx);
+  store.logAttempt(save, 1481, { result: 'hint', mode: 'cold', guess: 'Trees', guessOk: false }, ctx);
+  store.logAttempt(save, 1482, { result: 'slow', mode: 'cold', guess: null, guessOk: null }, ctx);
+
+  assert.equal(save.problems[1480].attempts[0].g, 'Arrays & Hashing');
+  assert.equal(save.problems[1480].attempts[0].gok, true);
+  assert.equal(save.problems[1481].attempts[0].g, 'Trees');
+  assert.equal(save.problems[1481].attempts[0].gok, false);
+  assert.equal('g' in save.problems[1482].attempts[0], false);
+  assert.equal('gok' in save.problems[1482].attempts[0], false);
+});
+
+test('expectedScore and rateUnseen update rating, K tiers, clamps, and 180-day hist', () => {
+  assert.equal(store.expectedScore(1500, 1500), 0.5);
+  const save = store.emptySave();
+  const res1 = store.rateUnseen(save, 1500, 'alone', '2026-12-10');
+  assert.deepEqual(res1, { before: 1500, after: 1532 });
+  assert.equal(save.rating.n, 1);
+  assert.deepEqual(save.rating.hist, [['2026-12-10', 1532]]);
+
+  // Same-day second rating replaces today's hist entry
+  const res2 = store.rateUnseen(save, 1532, 'alone', '2026-12-10');
+  assert.deepEqual(res2, { before: 1532, after: 1564 });
+  assert.equal(save.rating.n, 2);
+  assert.deepEqual(save.rating.hist, [['2026-12-10', 1564]]);
+
+  // K=40 at n=5, K=24 at n=20
+  save.rating = { r: 1500, n: 5, hist: [] };
+  assert.deepEqual(store.rateUnseen(save, 1500, 'alone', '2026-12-11'), { before: 1500, after: 1520 });
+  save.rating = { r: 1500, n: 20, hist: [] };
+  assert.deepEqual(store.rateUnseen(save, 1500, 'alone', '2026-12-12'), { before: 1500, after: 1512 });
+
+  // Clamp 800..3200 and cap hist at 180
+  save.rating = { r: 805, n: 0, hist: [] };
+  for (let i = 0; i < 185; i += 1) {
+    store.rateUnseen(save, 1500, 'solution', store.addDays('2026-01-01', i));
+  }
+  assert.equal(save.rating.r, 800);
+  assert.equal(save.rating.hist.length, 180);
+  assert.equal(save.rating.hist[0][0], store.addDays('2026-01-01', 5));
+});
+
+test('recordDrill and markSeen track drills, activity, cap at 2000, and deduplicate seen', () => {
+  const save = store.emptySave();
+  store.recordDrill(save, { lc: 1480, guess: 'Arrays & Hashing', ok: true }, '2026-12-19');
+  store.recordDrill(save, { lc: 1481, ok: false }, '2026-12-19');
+  assert.deepEqual(save.drills, [
+    { d: '2026-12-19', lc: 1480, g: 'Arrays & Hashing', ok: true },
+    { d: '2026-12-19', lc: 1481, g: null, ok: false },
+  ]);
+  assert.equal(save.activity['2026-12-19'], 2);
+
+  for (let i = 0; i < 2005; i += 1) {
+    store.recordDrill(save, { lc: 2000 + i, guess: 'Trees', ok: true }, '2026-12-20');
+  }
+  assert.equal(save.drills.length, 2000);
+  assert.equal(save.drills[0].lc, 2005);
+
+  store.markSeen(save, 1480);
+  store.markSeen(save, '1480');
+  store.markSeen(save, 1481);
+  store.markSeen(save, 'bad');
+  assert.deepEqual(save.seen, [1480, 1481]);
 });
 
 test('recordQuiz updates quiz stats and caps quizHistory at 200 newest-last', () => {

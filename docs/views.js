@@ -13,6 +13,10 @@
     return window.DSA.store;
   }
 
+  function plan() {
+    return window.DSA.plan;
+  }
+
   function renderPageHead(title, metaText) {
     const el = ui().el;
     return el('div', { className: 'page-head' },
@@ -107,35 +111,52 @@
     );
   }
 
+  function renderPatternNotes(pat) {
+    const el = ui().el;
+    if (!pat.when && !pat.idea) return null;
+    return el('div', { className: 'pattern-notes' },
+      pat.when
+        ? el('p', null,
+          el('span', { className: 'pattern-note-label' }, 'When: '),
+          pat.when
+        )
+        : null,
+      pat.idea
+        ? el('p', null,
+          el('span', { className: 'pattern-note-label' }, 'Idea: '),
+          pat.idea
+        )
+        : null
+    );
+  }
+
   function renderPatternCard(pat, save, today) {
     const { el, problemRow } = ui();
     const { catalog } = app();
     const statusOf = store().statusOf;
-
-    let known = 0;
-    for (const lc of pat.core) {
-      if (statusOf(save, lc, today) === 'known') known += 1;
-    }
-
-    const coreRows = pat.core.map((lc) => problemRow(catalog.get(lc), { mode: 'browse' }));
-    const extraRows = pat.extra.map((lc) =>
-      problemRow(catalog.get(lc), { mode: 'browse', extra: true })
+    const known = pat.core.filter(
+      (lc) => statusOf(save, lc, today) === 'known'
+    ).length;
+    const coreRows = pat.core.map(
+      (lc) => problemRow(catalog.get(lc), { mode: 'browse' })
     );
-
+    const extraRows = pat.extra.map(
+      (lc) => problemRow(catalog.get(lc), { mode: 'browse', extra: true })
+    );
     return el('section', { className: 'pattern-card' },
       el('div', { className: 'pattern-card-head' },
         el('h2', { className: 'card-title' }, pat.name),
-        el('span', { className: 'meta tabular pattern-card-count' }, `${known} / ${pat.core.length} known`)
+        el('span', { className: 'meta tabular pattern-card-count' },
+          `${known} / ${pat.core.length} known`)
       ),
-      (pat.when || pat.idea)
-        ? el('div', { className: 'pattern-notes' },
-          pat.when ? el('p', null, el('span', { className: 'pattern-note-label' }, 'When: '), pat.when) : null,
-          pat.idea ? el('p', null, el('span', { className: 'pattern-note-label' }, 'Idea: '), pat.idea) : null
-        )
-        : null,
+      renderPatternNotes(pat),
       el('div', { className: 'problem-list' }, coreRows),
-      extraRows.length > 0 ? el('div', { className: 'extra-divider' }, 'Extra') : null,
-      extraRows.length > 0 ? el('div', { className: 'problem-list' }, extraRows) : null
+      extraRows.length > 0
+        ? el('div', { className: 'extra-divider' }, 'Extra')
+        : null,
+      extraRows.length > 0
+        ? el('div', { className: 'problem-list' }, extraRows)
+        : null
     );
   }
 
@@ -277,42 +298,41 @@
     return picked;
   }
 
-  function buildQuestionOptions(problem, topics) {
-    const { topicIdx, patternIdx } = problem.core;
-    const curTopic = topics[topicIdx];
-    const curPat = curTopic.patterns[patternIdx];
+  function makeQuizOption(pat, topicName, correct) {
+    return { name: pat.name, topic: topicName, when: pat.when, correct };
+  }
 
-    const options = [{
-      name: curPat.name,
-      topic: curTopic.name,
-      when: curPat.when,
-      correct: true,
-    }];
+  function pickSameTopicOption(curTopic, patternIdx) {
+    const same = curTopic.patterns
+      .filter((_, pi) => pi !== patternIdx)
+      .map((pat) => makeQuizOption(pat, curTopic.name, false));
+    if (same.length === 0) return null;
+    return same[Math.floor(Math.random() * same.length)];
+  }
 
-    const sameTopicOthers = [];
-    for (let pi = 0; pi < curTopic.patterns.length; pi += 1) {
-      if (pi === patternIdx) continue;
-      const pat = curTopic.patterns[pi];
-      sameTopicOthers.push({ name: pat.name, topic: curTopic.name, when: pat.when, correct: false });
-    }
-    if (sameTopicOthers.length > 0) {
-      options.push(sameTopicOthers[Math.floor(Math.random() * sameTopicOthers.length)]);
-    }
-
-    const otherTopics = [];
+  function collectOtherOptions(topics, topicIdx) {
+    const others = [];
     for (let ti = 0; ti < topics.length; ti += 1) {
       if (ti === topicIdx) continue;
       const t = topics[ti];
       for (const pat of t.patterns) {
-        otherTopics.push({ name: pat.name, topic: t.name, when: pat.when, correct: false });
+        others.push(makeQuizOption(pat, t.name, false));
       }
     }
+    return shuffleArray(others);
+  }
 
-    const shuffledOthers = shuffleArray(otherTopics);
-    while (options.length < 4 && shuffledOthers.length > 0) {
-      options.push(shuffledOthers.pop());
+  function buildQuestionOptions(problem, topics) {
+    const { topicIdx, patternIdx } = problem.core;
+    const curTopic = topics[topicIdx];
+    const curPat = curTopic.patterns[patternIdx];
+    const options = [makeQuizOption(curPat, curTopic.name, true)];
+    const sameOpt = pickSameTopicOption(curTopic, patternIdx);
+    if (sameOpt) options.push(sameOpt);
+    const others = collectOtherOptions(topics, topicIdx);
+    while (options.length < 4 && others.length > 0) {
+      options.push(others.pop());
     }
-
     return shuffleArray(options);
   }
 
@@ -441,21 +461,41 @@
     );
   }
 
+  function renderQuizSummaryActions(nextItem, onRestart) {
+    const el = ui().el;
+    const restartBtn = el('button', {
+      type: 'button',
+      className: nextItem ? 'btn btn-secondary' : 'btn btn-primary',
+      onClick: onRestart,
+    }, 'Another round');
+    if (!nextItem) {
+      return el('div', { className: 'dialog-actions' }, restartBtn);
+    }
+    const nextBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-primary',
+      onClick: () => app().startItem(nextItem),
+    }, 'Next in plan');
+    return el('div', { className: 'dialog-actions' }, nextBtn, restartBtn);
+  }
+
   function renderQuizSummary(state, onRestart) {
     const el = ui().el;
+    const { save } = app();
+    const next = plan() && save.plan ? plan().nextItem(save.plan) : null;
     const total = state.questions.length;
+    const body = state.misses.length === 0
+      ? el('p', {
+        className: 'meta',
+        style: { margin: '10px 0 16px' },
+      }, 'Every pattern spotted.')
+      : el('div', { className: 'quiz-misses' },
+        state.misses.map(renderQuizMissRow)
+      );
     return el('section', { className: 'card' },
       el('h2', { className: 'quiz-score' }, `${state.right} of ${total}`),
-      state.misses.length === 0
-        ? el('p', { className: 'meta', style: { margin: '10px 0 16px' } }, 'Every pattern spotted.')
-        : el('div', { className: 'quiz-misses' }, state.misses.map(renderQuizMissRow)),
-      el('div', { className: 'dialog-actions' },
-        el('button', {
-          type: 'button',
-          className: 'btn btn-primary',
-          onClick: onRestart,
-        }, 'Another round')
-      )
+      body,
+      renderQuizSummaryActions(next, onRestart)
     );
   }
 
@@ -483,12 +523,14 @@
   }
 
   function advanceQuiz(focusHost) {
-    if (!quizState || quizState.finished || quizState.selectedIdx === null) return;
+    if (!quizState || quizState.finished) return;
+    if (quizState.selectedIdx === null) return;
     if (quizState.index + 1 < quizState.questions.length) {
       quizState.index += 1;
       quizState.selectedIdx = null;
     } else {
       quizState.finished = true;
+      app().onQuizRoundDone(quizState.right, quizState.questions.length);
     }
     paintQuiz();
     if (focusHost && quizHostEl) {
@@ -603,67 +645,82 @@
     ));
   }
 
-  function renderProblemsFilters(filters, topics, onFilterChange) {
-    const el = ui().el;
+  const RATING_FILTER_OPTIONS = [
+    { value: '1500', label: 'Up to 1500' },
+    { value: '1800', label: 'Up to 1800' },
+    { value: '2100', label: 'Up to 2100' },
+    { value: 'all', label: 'All ratings' },
+  ];
 
+  const STATUS_FILTER_OPTIONS = [
+    { value: '', label: 'All statuses' },
+    { value: 'new', label: 'New' },
+    { value: 'learning', label: 'Learning' },
+    { value: 'due', label: 'Due' },
+    { value: 'known', label: 'Known' },
+  ];
+
+  function renderSelectFilter(id, label, options, filters, key, onChange) {
+    return renderSelectControl(id, label, options, filters[key], (v) => {
+      filters[key] = v;
+      filters.limit = 50;
+      onChange();
+    });
+  }
+
+  function renderSearchFilter(filters, onChange) {
+    return ui().el('input', {
+      id: 'filter-search',
+      type: 'search',
+      className: 'input filter-search',
+      placeholder: 'Search # or title',
+      'aria-label': 'Search by number or title',
+      value: filters.search,
+      onInput: (e) => {
+        filters.search = e.target.value;
+        filters.limit = 50;
+        onChange();
+      },
+    });
+  }
+
+  function renderPatternsToggle(filters, onChange) {
+    const el = ui().el;
+    return el('label', {
+      className: 'filter-check',
+      htmlFor: 'filter-patterns',
+    },
+      el('input', {
+        id: 'filter-patterns',
+        type: 'checkbox',
+        checked: filters.showPatterns,
+        onChange: (e) => {
+          filters.showPatterns = e.target.checked;
+          onChange();
+        },
+      }),
+      'Show patterns'
+    );
+  }
+
+  function renderProblemsFilters(filters, topics, onFilterChange) {
     const topicOptions = [{ value: '', label: 'All topics' }].concat(
       topics.map((t) => ({ value: t.name, label: t.name }))
     );
-    const ratingOptions = [
-      { value: '1500', label: 'Up to 1500' },
-      { value: '1800', label: 'Up to 1800' },
-      { value: '2100', label: 'Up to 2100' },
-      { value: 'all', label: 'All ratings' },
-    ];
-    const statusOptions = [
-      { value: '', label: 'All statuses' },
-      { value: 'new', label: 'New' },
-      { value: 'learning', label: 'Learning' },
-      { value: 'due', label: 'Due' },
-      { value: 'known', label: 'Known' },
-    ];
-
-    return el('div', { className: 'filters' },
-      renderSelectControl('filter-topic', 'Topic', topicOptions, filters.topic, (v) => {
-        filters.topic = v;
-        filters.limit = 50;
-        onFilterChange();
-      }),
-      renderSelectControl('filter-rating', 'Rating', ratingOptions, filters.maxRating, (v) => {
-        filters.maxRating = v;
-        filters.limit = 50;
-        onFilterChange();
-      }),
-      renderSelectControl('filter-status', 'Status', statusOptions, filters.status, (v) => {
-        filters.status = v;
-        filters.limit = 50;
-        onFilterChange();
-      }),
-      el('input', {
-        id: 'filter-search',
-        type: 'search',
-        className: 'input filter-search',
-        placeholder: 'Search # or title',
-        'aria-label': 'Search by number or title',
-        value: filters.search,
-        onInput: (e) => {
-          filters.search = e.target.value;
-          filters.limit = 50;
-          onFilterChange();
-        },
-      }),
-      el('label', { className: 'filter-check', htmlFor: 'filter-patterns' },
-        el('input', {
-          id: 'filter-patterns',
-          type: 'checkbox',
-          checked: filters.showPatterns,
-          onChange: (e) => {
-            filters.showPatterns = e.target.checked;
-            onFilterChange();
-          },
-        }),
-        'Show patterns'
-      )
+    return ui().el('div', { className: 'filters' },
+      renderSelectFilter(
+        'filter-topic', 'Topic', topicOptions, filters, 'topic', onFilterChange
+      ),
+      renderSelectFilter(
+        'filter-rating', 'Rating', RATING_FILTER_OPTIONS,
+        filters, 'maxRating', onFilterChange
+      ),
+      renderSelectFilter(
+        'filter-status', 'Status', STATUS_FILTER_OPTIONS,
+        filters, 'status', onFilterChange
+      ),
+      renderSearchFilter(filters, onFilterChange),
+      renderPatternsToggle(filters, onFilterChange)
     );
   }
 
@@ -728,37 +785,39 @@
 
   /* ---------------- Progress screen ---------------- */
 
-  function computeProgressMetrics() {
-    const { coreOrder, save, today } = app();
-    const { statusOf, addDays, streak } = store();
-    const t = today();
-
-    let coreKnown = 0;
-    for (const lc of coreOrder) {
-      if (statusOf(save, lc, t) === 'known') coreKnown += 1;
-    }
-
-    const weekLimit = addDays(t, 7);
+  function collectProblemProgress(save, t) {
+    const weekLimit = store().addDays(t, 7);
+    const cutoff30 = store().addDays(t, -29);
+    const counts = { alone: 0, slow: 0, hint: 0, solution: 0 };
     let dueIn7 = 0;
-    const cutoff30 = addDays(t, -29);
-    const resultCounts = { alone: 0, slow: 0, hint: 0, solution: 0 };
 
     for (const entry of Object.values(save.problems || {})) {
       if (!entry) continue;
       if (entry.due != null && entry.due <= weekLimit) dueIn7 += 1;
-      if (Array.isArray(entry.attempts)) {
-        for (const a of entry.attempts) {
-          if (a && a.d >= cutoff30 && a.d <= t && Object.prototype.hasOwnProperty.call(resultCounts, a.r)) {
-            resultCounts[a.r] += 1;
-          }
+      for (const a of entry.attempts || []) {
+        if (!a || a.d < cutoff30 || a.d > t) continue;
+        if (Object.prototype.hasOwnProperty.call(counts, a.r)) {
+          counts[a.r] += 1;
         }
       }
     }
+    return { dueIn7, resultCounts: counts };
+  }
 
-    const history = Array.isArray(save.quizHistory) ? save.quizHistory : [];
-    const last50 = history.slice(-50);
+  function computeProgressMetrics() {
+    const { coreOrder, save, today } = app();
+    const { statusOf, streak } = store();
+    const t = today();
+    const coreKnown = coreOrder.filter(
+      (lc) => statusOf(save, lc, t) === 'known'
+    ).length;
+    const { dueIn7, resultCounts } = collectProblemProgress(save, t);
+    const last50 = (Array.isArray(save.quizHistory) ? save.quizHistory : [])
+      .slice(-50);
     const quizRight = last50.filter((item) => item.ok).length;
-
+    const quizPct = last50.length > 0
+      ? Math.round((quizRight / last50.length) * 100)
+      : 0;
     return {
       coreKnown,
       coreTotal: coreOrder.length,
@@ -766,7 +825,7 @@
       streakDays: streak(save, t),
       resultCounts,
       quizSample: last50.length,
-      quizPct: last50.length > 0 ? Math.round((quizRight / last50.length) * 100) : 0,
+      quizPct,
     };
   }
 
@@ -778,13 +837,384 @@
     );
   }
 
-  function renderStatGrid(metrics) {
+  function renderStatGrid(metrics, planStats) {
     const el = ui().el;
-    const streakText = metrics.streakDays === 1 ? '1 day' : `${metrics.streakDays} days`;
+    const streakText = metrics.streakDays === 1
+      ? '1 day'
+      : `${metrics.streakDays} days`;
+    const ratingText = String(Math.round(planStats.rating));
     return el('div', { className: 'stat-grid' },
-      renderStatTile('Core known', `${metrics.coreKnown} / ${metrics.coreTotal}`),
+      renderStatTile(
+        'Core known',
+        `${metrics.coreKnown} / ${metrics.coreTotal}`
+      ),
+      renderStatTile('Unseen level', ratingText),
       renderStatTile('Due in 7 days', String(metrics.dueIn7)),
       renderStatTile('Streak', streakText)
+    );
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CHART_W = 600;
+  const CHART_H = 156;
+  const CHART_PAD_Y = 10;
+
+  function svgNode(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+
+  function ratingHistoryPoints(save) {
+    const raw = save.rating && Array.isArray(save.rating.hist)
+      ? save.rating.hist
+      : [];
+    return raw
+      .filter((p) => (
+        Array.isArray(p) &&
+        p.length === 2 &&
+        typeof p[0] === 'string' &&
+        Number.isFinite(p[1])
+      ))
+      .slice(-90)
+      .map((p) => ({ d: p[0], v: Math.round(p[1]) }));
+  }
+
+  function ratingChartBounds(pts) {
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (const pt of pts) {
+      if (pt.v < minV) minV = pt.v;
+      if (pt.v > maxV) maxV = pt.v;
+    }
+    if (minV === maxV) {
+      return { lo: minV - 50, mid: minV, hi: minV + 50 };
+    }
+    const rawHalf = Math.ceil((maxV - minV) / 2);
+    const unit = rawHalf >= 100 ? 50 : rawHalf >= 40 ? 20 : 10;
+    const lo = Math.floor(minV / unit) * unit;
+    const step = Math.max(
+      unit,
+      Math.ceil((maxV - lo) / (2 * unit)) * unit
+    );
+    return { lo, mid: lo + step, hi: lo + 2 * step };
+  }
+
+  function buildRatingCoords(pts, bounds) {
+    const spanY = CHART_H - 2 * CHART_PAD_Y;
+    const range = bounds.hi - bounds.lo || 1;
+    return pts.map((pt, i) => {
+      const ratioX = i / (pts.length - 1);
+      const x = ratioX * CHART_W;
+      const y = CHART_PAD_Y + ((bounds.hi - pt.v) / range) * spanY;
+      return {
+        d: pt.d,
+        v: pt.v,
+        x,
+        y,
+        xPct: ratioX * 100,
+        yPct: (y / CHART_H) * 100,
+      };
+    });
+  }
+
+  function appendChartGridLines(svg) {
+    const ys = [CHART_PAD_Y, CHART_H / 2, CHART_H - CHART_PAD_Y];
+    for (const y of ys) {
+      svg.appendChild(svgNode('line', {
+        class: 'rating-grid-line', x1: 0, y1: y, x2: CHART_W, y2: y,
+      }));
+    }
+  }
+
+  function buildRatingSvg(coords) {
+    const fmtDate = ui().fmtDate;
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    const summary = `Unseen level from ${first.v} on ` +
+      `${fmtDate(first.d)} to ${last.v} on ${fmtDate(last.d)}`;
+    const svg = svgNode('svg', {
+      class: 'rating-svg',
+      viewBox: `0 0 ${CHART_W} ${CHART_H}`,
+      preserveAspectRatio: 'none',
+      role: 'img',
+      'aria-label': summary,
+    });
+    appendChartGridLines(svg);
+    const ptsAttr = coords
+      .map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`)
+      .join(' ');
+    svg.appendChild(svgNode('polyline', {
+      class: 'rating-line', points: ptsAttr,
+    }));
+    const crosshair = svgNode('line', {
+      class: 'rating-crosshair', x1: 0, y1: 0, x2: 0, y2: CHART_H,
+      visibility: 'hidden',
+    });
+    svg.appendChild(crosshair);
+    return { svg, crosshair };
+  }
+
+  function showRatingTip(st, idx) {
+    const pt = st.coords[idx];
+    const label = `${ui().fmtDate(pt.d)}: ${pt.v}`;
+    st.activeIdx = idx;
+    st.crosshair.setAttribute('x1', pt.x.toFixed(2));
+    st.crosshair.setAttribute('x2', pt.x.toFixed(2));
+    st.crosshair.setAttribute('visibility', 'visible');
+    st.dot.style.left = `${pt.xPct}%`;
+    st.dot.style.top = `${pt.yPct}%`;
+    st.dot.hidden = false;
+    st.tip.textContent = label;
+    st.tip.style.left = `${pt.xPct}%`;
+    st.tip.style.top = `${pt.yPct}%`;
+    st.tip.dataset.edge = pt.xPct < 22 ? 'left'
+      : pt.xPct > 78 ? 'right' : 'mid';
+    st.tip.dataset.vpos = pt.yPct < 28 ? 'below' : 'above';
+    st.tip.hidden = false;
+    st.scrub.setAttribute('aria-valuenow', String(idx + 1));
+    st.scrub.setAttribute('aria-valuetext', label);
+  }
+
+  function hideRatingTip(st) {
+    st.activeIdx = null;
+    st.crosshair.setAttribute('visibility', 'hidden');
+    st.dot.hidden = true;
+    st.tip.hidden = true;
+  }
+
+  function ratingKeyStep(e, st) {
+    const max = st.coords.length - 1;
+    const cur = st.activeIdx != null ? st.activeIdx : max;
+    const map = {
+      ArrowLeft: Math.max(0, cur - 1),
+      ArrowDown: Math.max(0, cur - 1),
+      ArrowRight: Math.min(max, cur + 1),
+      ArrowUp: Math.min(max, cur + 1),
+      Home: 0,
+      End: max,
+    };
+    if (e.key === 'Escape') {
+      hideRatingTip(st);
+      return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(map, e.key)) return;
+    e.preventDefault();
+    showRatingTip(st, map[e.key]);
+  }
+
+  function bindRatingScrub(st) {
+    st.scrub.addEventListener('pointermove', (e) => {
+      const r = st.scrub.getBoundingClientRect();
+      if (r.width <= 0) return;
+      const x = (e.clientX - r.left) / r.width;
+      const ratio = Math.min(1, Math.max(0, x));
+      st.hovered = true;
+      showRatingTip(st, Math.round(ratio * (st.coords.length - 1)));
+    });
+    st.scrub.addEventListener('pointerleave', () => {
+      st.hovered = false;
+      if (document.activeElement !== st.scrub) hideRatingTip(st);
+    });
+    st.scrub.addEventListener('focus', () => {
+      const idx = st.activeIdx != null ? st.activeIdx : st.coords.length - 1;
+      showRatingTip(st, idx);
+    });
+    st.scrub.addEventListener('blur', () => {
+      if (!st.hovered) hideRatingTip(st);
+    });
+    st.scrub.addEventListener('keydown', (e) => ratingKeyStep(e, st));
+  }
+
+  function renderRatingYAxis(bounds) {
+    const el = ui().el;
+    const ticks = [
+      { v: bounds.hi, y: (CHART_PAD_Y / CHART_H) * 100 },
+      { v: bounds.mid, y: 50 },
+      { v: bounds.lo, y: ((CHART_H - CHART_PAD_Y) / CHART_H) * 100 },
+    ];
+    return el('div', { className: 'rating-y-axis', 'aria-hidden': 'true' },
+      ticks.map((t) => el('span', {
+        className: 'rating-y-label tabular',
+        style: { top: `${t.y}%` },
+      }, String(t.v)))
+    );
+  }
+
+  function buildRatingScrub(coords, last) {
+    const { el, fmtDate } = ui();
+    return el('div', {
+      className: 'rating-scrub',
+      tabIndex: 0,
+      role: 'slider',
+      'aria-label': 'Inspect unseen level by date',
+      'aria-valuemin': '1',
+      'aria-valuemax': String(coords.length),
+      'aria-valuenow': String(coords.length),
+      'aria-valuetext': `${fmtDate(last.d)}: ${last.v}`,
+    });
+  }
+
+  function buildRatingPlot(coords) {
+    const el = ui().el;
+    const last = coords[coords.length - 1];
+    const { svg, crosshair } = buildRatingSvg(coords);
+    const dot = el('span', {
+      className: 'rating-hover-dot', 'aria-hidden': 'true', hidden: true,
+    });
+    const tip = el('div', {
+      className: 'rating-tooltip tabular', 'aria-hidden': 'true', hidden: true,
+    });
+    const scrub = buildRatingScrub(coords, last);
+    const lastDot = el('span', {
+      className: 'rating-last-dot',
+      'aria-hidden': 'true',
+      style: { left: `${last.xPct}%`, top: `${last.yPct}%` },
+    });
+    bindRatingScrub({
+      coords, crosshair, dot, tip, scrub, activeIdx: null, hovered: false,
+    });
+    return el('div', { className: 'rating-plot' },
+      svg, lastDot, dot, tip, scrub);
+  }
+
+  function renderRatingChart(pts) {
+    const { el, fmtDate } = ui();
+    const bounds = ratingChartBounds(pts);
+    const coords = buildRatingCoords(pts, bounds);
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    const lastLabel = el('span', {
+      className: 'rating-last-val tabular',
+      style: { top: `${last.yPct}%` },
+    }, String(last.v));
+    return el('div', { className: 'rating-chart' },
+      renderRatingYAxis(bounds),
+      buildRatingPlot(coords),
+      el('div', { className: 'rating-last-col' }, lastLabel),
+      el('div', { className: 'rating-x-axis', 'aria-hidden': 'true' },
+        el('span', null, fmtDate(first.d)),
+        el('span', null, fmtDate(last.d))
+      )
+    );
+  }
+
+  function renderRatingTable(pts) {
+    const { el, fmtDate } = ui();
+    return el('table', { className: 'visually-hidden' },
+      el('caption', null, 'Unseen level history'),
+      el('thead', null,
+        el('tr', null,
+          el('th', { scope: 'col' }, 'Date'),
+          el('th', { scope: 'col' }, 'Unseen level')
+        )
+      ),
+      el('tbody', null,
+        pts.map((pt) => el('tr', null,
+          el('td', null, fmtDate(pt.d)),
+          el('td', null, String(pt.v))
+        ))
+      )
+    );
+  }
+
+  function renderUnseenLevelCard(save) {
+    const el = ui().el;
+    const pts = ratingHistoryPoints(save);
+    const content = pts.length < 2
+      ? [el('p', { className: 'meta rating-empty' },
+        'Solve a few unseen problems to see this line.')]
+      : [renderRatingChart(pts), renderRatingTable(pts)];
+    return el('section', {
+      className: 'card',
+      'aria-labelledby': 'progress-rating-title',
+    },
+      el('div', { className: 'card-head' },
+        el('h2', {
+          id: 'progress-rating-title',
+          className: 'card-title',
+        }, 'Unseen level')
+      ),
+      el('p', { className: 'card-helper' },
+        'At this level you solve about half the problems alone.'),
+      ...content
+    );
+  }
+
+  function formatSkillMetric(raw, n) {
+    if (!n) return null;
+    const clamped = Math.max(0, Math.min(n, raw || 0));
+    const count = Math.round(clamped * 10) / 10;
+    const pct = Math.round((clamped / n) * 100);
+    return { pct, title: `${count} of ${n}` };
+  }
+
+  function renderSkillCell(metric) {
+    const el = ui().el;
+    if (!metric) {
+      return el('td', { className: 'skill-cell' },
+        el('span', { className: 'skill-empty' }, '\u2013')
+      );
+    }
+    return el('td', { className: 'skill-cell' },
+      el('div', { className: 'skill-meter', title: metric.title },
+        el('div', { className: 'skill-bar-track', 'aria-hidden': 'true' },
+          el('div', {
+            className: 'skill-bar-fill',
+            style: { width: `${metric.pct}%` },
+          })
+        ),
+        el('span', { className: 'skill-pct tabular' }, `${metric.pct}%`)
+      )
+    );
+  }
+
+  function renderTopicSkillRow(name, info, idx) {
+    const el = ui().el;
+    const spot = formatSkillMetric(info.spotRight, info.spotN);
+    const solve = formatSkillMetric(info.solveSum, info.solveN);
+    const focusChip = idx < 2
+      ? el('span', { className: 'chip skill-focus' }, 'Focus')
+      : null;
+    return el('tr', null,
+      el('th', { scope: 'row', className: 'skill-topic-cell' },
+        el('span', { className: 'skill-topic-name' }, name),
+        focusChip
+      ),
+      renderSkillCell(spot),
+      renderSkillCell(solve)
+    );
+  }
+
+  function renderTopicSkillCard(planStats) {
+    const el = ui().el;
+    const rows = [...planStats.topics.entries()]
+      .sort((a, b) => b[1].need - a[1].need)
+      .map(([name, info], idx) => renderTopicSkillRow(name, info, idx));
+    return el('section', {
+      className: 'card',
+      'aria-labelledby': 'progress-skill-title',
+    },
+      el('div', { className: 'card-head' },
+        el('h2', {
+          id: 'progress-skill-title',
+          className: 'card-title',
+        }, 'Spotting and solving by topic')
+      ),
+      el('div', { className: 'skill-table-wrap' },
+        el('table', { className: 'skill-table' },
+          el('thead', null,
+            el('tr', null,
+              el('th', { scope: 'col' }, 'Topic'),
+              el('th', { scope: 'col' }, 'Spot'),
+              el('th', { scope: 'col' }, 'Solve')
+            )
+          ),
+          el('tbody', null, rows)
+        )
+      )
     );
   }
 
@@ -895,11 +1325,14 @@
     const { topics, save, today } = app();
     const t = today();
     const metrics = computeProgressMetrics();
+    const pStats = plan().stats(app().planCtx());
 
     root.appendChild(renderPageHead('Progress'));
     root.appendChild(
       ui().el('div', { className: 'progress-stack' },
-        renderStatGrid(metrics),
+        renderStatGrid(metrics, pStats),
+        renderUnseenLevelCard(save),
+        renderTopicSkillCard(pStats),
         renderTopicsCard(topics, save, t),
         renderRecentCard(metrics),
         renderActivityCard(save, t)

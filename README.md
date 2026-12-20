@@ -8,22 +8,35 @@ about 30 minutes, and still knowing it weeks later.
 
 ## A day of practice
 
-- **Re-solve**: problems come back after 1, 3, 7, 21, 60 and 120 days.
-  You solve them from a blank editor with the pattern hidden. Needing a
-  hint sends a problem back to the start.
-- **New**: the next problems on the core path, shown with the pattern's
-  "when" and "idea" while you learn it.
-- **Unseen problem**: one rated contest problem you have not seen, with
-  the topic hidden.
-- **Pattern quiz**: read a one-line summary, pick the pattern. Ten
-  questions in about three minutes.
-- **Mock interview**: two problems, 45 minutes, no hints.
+Open the app and press **Start**. Each day it builds one plan from your
+own results, so you never pick topics, counts or difficulty:
 
-The practice window has a timer and two hints (the pattern, then the
-idea). After each problem you log how it went: alone in time, alone but
+1. **Warm-up**: read a one-line summary, pick the pattern. Ten questions.
+2. **Approach drill**: three or four unseen problems. Read each one, pick
+   the idea you would try within about three minutes, then see what it
+   was.
+3. **Unseen problems**: rated contest problems you have not seen, topic
+   hidden, timed. Their difficulty follows your unseen level, which moves
+   after every one; stretch and speed rounds mix in.
+4. **Re-solves**: problems come back after 1, 3, 7, 21, 60 and 120 days.
+   You solve them from a blank editor with the pattern hidden. Needing a
+   hint sends a problem back to the start.
+5. **New**: the next problems on the core path, shown with the pattern's
+   "when" and "idea" while you learn it.
+6. **Mock interview**: two unseen problems in 45 minutes, no hints, about
+   once a week and more often as an interview date gets close.
+
+Topics you spot or solve least often come up more. When more than five
+re-solves are waiting, new problems pause. Once half the path is done,
+the plan leans further toward unseen problems. Settings has the daily
+time (3 hours by default) and an optional interview date.
+
+The practice window has a timer, a row to pick your first idea, and
+hints. After each problem you log how it went: alone in time, alone but
 slow, with a hint, or after reading the solution. You can also note a
-clue and a mistake. That log sets the next re-solve date. Then the app
-shows a follow-up question an interviewer might ask next.
+clue and a mistake. That log sets the next re-solve date and your unseen
+level. Then the app shows a follow-up question an interviewer might ask
+next.
 
 ## What's inside
 
@@ -68,7 +81,10 @@ node --test tests/
 - [docs/data.js](docs/data.js): rated list
 - [docs/store.js](docs/store.js): save format, re-solve schedule, old-save
   conversion
-- [docs/app.js](docs/app.js): Today, practice window, mock interview,
-  settings
+- [docs/plan.js](docs/plan.js): the daily plan, unseen level and problem
+  picks
+- [docs/app.js](docs/app.js): practice window, mock interview, settings
+- [docs/today.js](docs/today.js): Today's plan and the approach drill
 - [docs/views.js](docs/views.js): Patterns, Quiz, Problems, Progress
 - [tests/store.test.js](tests/store.test.js): tests for the save logic
+- [tests/plan.test.js](tests/plan.test.js): tests for the daily plan
