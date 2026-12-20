@@ -145,7 +145,7 @@
     }
     return {
       title: 'Approach drill',
-      sub: `${item.count} unseen problems, plan only, about 3 min each`,
+      sub: `${item.count} unseen problems · read each one and pick the idea, no coding · about 3 min each`,
     };
   }
 
@@ -156,7 +156,7 @@
     const tgt = plan().target(r, item.slot || 'level');
     return {
       title: 'Unseen problem',
-      sub: `${slotLabel} · about ${tgt} · topic hidden`,
+      sub: `${slotLabel} · rated about ${tgt} · topic hidden`,
     };
   }
 
@@ -194,7 +194,7 @@
       ? `Re-solve · ${p.lc}. ${p.title}`
       : `Re-solve · ${item.lc}`;
     const modeText = item.quick
-      ? 'Quick: write the core in 10 minutes'
+      ? 'Quick: code only the key part, in about 10 minutes'
       : 'Full re-solve, pattern hidden';
     const sub = item.done && item.r
       ? [ui().resultChip(item.r), item.quick ? 'Quick' : 'Full re-solve']

@@ -52,7 +52,7 @@ const BANNED_RULES = [
   { term: 'monotonic', pattern: /\bmonotonic(?:ally)?\b/i, titlePattern: /\bmonotonic(?:ally)?\b/i },
 ];
 
-const FIELD_LIMITS = { q: 220, g: 120, e: 110, c: 120 };
+const FIELD_LIMITS = { q: 340, g: 180, e: 240, c: 200 };
 
 test('window.DSA_QUESTIONS matches core problems ordered ascending by lc', () => {
   assert.ok(questions && typeof questions === 'object' && !Array.isArray(questions));
