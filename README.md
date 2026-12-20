@@ -11,7 +11,8 @@ about 30 minutes, and still knowing it weeks later.
 Open the app and press **Start**. Each day it builds one plan from your
 own results, so you never pick topics, counts or difficulty:
 
-1. **Warm-up**: read a one-line summary, pick the pattern. Ten questions.
+1. **Warm-up**: read a short problem (what you get, what to find, an
+   example and the limits) and pick the pattern. Ten questions.
 2. **Approach drill**: three or four unseen problems. Read each one, pick
    the idea you would try within about three minutes, then see what it
    was.
@@ -40,10 +41,12 @@ next.
 
 ## What's inside
 
-- **Core path** (`docs/core.js`): 17 topics, 71 patterns, 312 problems
-  (179 core, 133 extra). Each pattern has a "when to think of it" line
-  and the key idea. Each problem has a one-line summary for the quiz,
-  and many have an interviewer follow-up.
+- **Core path** (`docs/core.js`): 18 topics, 79 patterns, 341 problems
+  (194 core, 147 extra). Each pattern has a "when to think of it" line
+  and the key idea. Each problem has a one-line summary, and many have
+  an interviewer follow-up.
+- **Quiz questions** (`docs/questions.js`): each core-path problem in
+  our own words: what you get, what to find, an example and the limits.
 - **Rated list** (`docs/data.js`): 1,006 contest problems with ratings,
   for unseen problems and extra practice.
 
@@ -78,6 +81,7 @@ node --test tests/
 - [docs/index.html](docs/index.html): the page
 - [docs/styles.css](docs/styles.css): light and dark theme
 - [docs/core.js](docs/core.js): core path
+- [docs/questions.js](docs/questions.js): quiz questions
 - [docs/data.js](docs/data.js): rated list
 - [docs/store.js](docs/store.js): save format, re-solve schedule, old-save
   conversion
@@ -88,3 +92,5 @@ node --test tests/
 - [docs/views.js](docs/views.js): Patterns, Quiz, Problems, Progress
 - [tests/store.test.js](tests/store.test.js): tests for the save logic
 - [tests/plan.test.js](tests/plan.test.js): tests for the daily plan
+- [tests/questions.test.js](tests/questions.test.js): checks for the quiz
+  questions

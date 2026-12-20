@@ -50,6 +50,7 @@
 
   function mapLadderTopic(topic, pattern) {
     const p = pattern || '';
+    if (/segment tree|binary indexed tree/i.test(p)) return 'Range Queries';
     switch (topic) {
       case 'Arrays Hashing & Prefix Sum': return 'Arrays & Hashing';
       case 'Two Pointers': return 'Two Pointers';
@@ -170,6 +171,7 @@
       when: c ? c.when : null,
       idea: c ? c.idea : null,
       summary: c ? c.item.s : null,
+      question: (window.DSA_QUESTIONS || {})[lc] || null,
       followUp: c && c.item.f ? c.item.f : null,
     };
   }

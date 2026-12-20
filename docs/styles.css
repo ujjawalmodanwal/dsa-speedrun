@@ -10,6 +10,7 @@
   --text-3: #8a978f;
   --accent: #2f7a68;
   --accent-hover: #276857;
+  --accent-mid: #88bfae;
   --accent-soft: #e2efe9;
   --on-accent: #ffffff;
   --due: #a86a12;
@@ -43,6 +44,7 @@
   --text-3: #75847b;
   --accent: #74c3ad;
   --accent-hover: #8fd1bf;
+  --accent-mid: #427062;
   --accent-soft: rgba(116, 195, 173, .14);
   --on-accent: #0f1a16;
   --due: #e0b062;
@@ -68,6 +70,7 @@
     --text-3: #75847b;
     --accent: #74c3ad;
     --accent-hover: #8fd1bf;
+    --accent-mid: #427062;
     --accent-soft: rgba(116, 195, 173, .14);
     --on-accent: #0f1a16;
     --due: #e0b062;
@@ -184,6 +187,12 @@ a {
 
 .meta {
   font-size: 13px;
+  color: var(--text-2);
+}
+
+.page-note {
+  margin: 4px 0 0;
+  font-size: 12px;
   color: var(--text-2);
 }
 
@@ -1196,9 +1205,10 @@ dialog.app-dialog::backdrop {
 
 .pattern-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 6px;
 }
 
@@ -1233,6 +1243,76 @@ dialog.app-dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.quiz-wrap .card {
+  min-width: 0;
+}
+
+.quiz-prompt {
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+
+.quiz-rows {
+  margin: 0 0 18px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quiz-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 14px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+.quiz-row-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.quiz-row-val {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.quiz-example {
+  display: block;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.quiz-limits {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@media (max-width: 520px) {
+  .quiz-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .quiz-summary {
@@ -1393,18 +1473,30 @@ dialog.app-dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
 .bar {
   width: 100%;
   height: 3px;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--border);
   overflow: hidden;
+  display: flex;
 }
 
-.bar-fill {
+.bar-known {
   height: 100%;
-  border-radius: 999px;
-  background: var(--known);
+  background: var(--accent);
+  transition: width 150ms ease;
+}
+
+.bar-done {
+  height: 100%;
+  background: var(--accent-mid);
   transition: width 150ms ease;
 }
 
@@ -1419,12 +1511,12 @@ dialog.app-dialog::backdrop {
 
 .stack-known {
   height: 100%;
-  background: var(--known);
+  background: var(--accent);
 }
 
-.stack-learning {
+.stack-done {
   height: 100%;
-  background: var(--learning);
+  background: var(--accent-mid);
 }
 
 .stack-new {
@@ -1520,6 +1612,13 @@ dialog.app-dialog::backdrop {
   gap: 10px;
 }
 
+.quiz-feedback .pattern-notes,
+.quiz-feedback-prob {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .inline-link {
   color: var(--accent);
   text-decoration: underline;
@@ -1600,7 +1699,7 @@ dialog.app-dialog::backdrop {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  min-width: 7.5em;
+  min-width: 13.5em;
   text-align: right;
 }
 
@@ -1611,6 +1710,10 @@ dialog.app-dialog::backdrop {
     width: calc(100% + 16px);
     margin: 0 -8px;
     padding: 8px;
+  }
+
+  .topic-progress-count {
+    min-width: 0;
   }
 
   .topic-progress-row .stack-bar {

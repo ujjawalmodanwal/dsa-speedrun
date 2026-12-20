@@ -50,6 +50,7 @@ test('exposes exact section 3 API on window.DSA.store', () => {
     'load',
     'persist',
     'logAttempt',
+    'progressOf',
     'statusOf',
     'dueLcs',
     'streak',
@@ -387,6 +388,36 @@ test('statusOf returns new, learning, due, and known accurately', () => {
   // Non-core solved alone (due null with attempts) -> known
   store.logAttempt(save, 1480, { result: 'alone' }, { isCore: core, today: '2026-12-19' });
   assert.equal(store.statusOf(save, 1480, '2026-12-19'), 'known');
+});
+
+test('progressOf returns new, done, and known regardless of due date', () => {
+  const save = store.emptySave();
+  const isCore = (lc) => lc >= 1 && lc <= 3;
+  const log = (lc, result, today) => (
+    store.logAttempt(save, lc, { result }, { isCore, today })
+  );
+
+  assert.equal(store.progressOf(save, 1), 'new');
+  save.problems[9] = {
+    attempts: [], box: null, due: null, clue: 'note', mistake: '',
+  };
+  assert.equal(store.progressOf(save, 9), 'new');
+
+  log(1, 'hint', '2026-12-19');
+  assert.equal(store.progressOf(save, 1), 'done');
+  log(2, 'alone', '2026-12-19');
+  assert.equal(store.progressOf(save, 2), 'done');
+
+  log(3, 'alone', '2026-11-18');
+  log(3, 'alone', '2026-11-21');
+  log(3, 'alone', '2026-11-28');
+  assert.equal(save.problems[3].box, 3);
+  assert.equal(save.problems[3].due, '2026-12-19');
+  assert.equal(store.statusOf(save, 3, '2026-12-19'), 'due');
+  assert.equal(store.progressOf(save, 3), 'known');
+
+  log(1480, 'alone', '2026-12-19');
+  assert.equal(store.progressOf(save, 1480), 'known');
 });
 
 test('dueLcs sorts by due asc, then box asc, then numeric lc asc', () => {

@@ -17,51 +17,62 @@
     return window.DSA.plan;
   }
 
-  function renderPageHead(title, metaText) {
+  function renderPageHead(title, metaText, noteText) {
     const el = ui().el;
+    const meta = metaText
+      ? el('p', { className: 'meta', style: { margin: '4px 0 0' } }, metaText)
+      : null;
+    const note = noteText
+      ? el('p', { className: 'page-note' }, noteText)
+      : null;
     return el('div', { className: 'page-head' },
       el('h1', { className: 'page-title' }, title),
-      metaText ? el('p', { className: 'meta', style: { margin: '4px 0 0' } }, metaText) : null
+      meta,
+      note
     );
   }
 
-  function topicCoreStats(topic, save, today) {
-    const statusOf = store().statusOf;
-    let coreTotal = 0;
+  function pctWidth(n, total) {
+    return total > 0 ? `${(n / total) * 100}%` : '0%';
+  }
+
+  function countProgress(lcs, save) {
+    const progressOf = store().progressOf;
+    let done = 0;
     let known = 0;
-    let learning = 0;
-    let fresh = 0;
-
-    for (const pat of topic.patterns) {
-      for (const lc of pat.core) {
-        coreTotal += 1;
-        const st = statusOf(save, lc, today);
-        if (st === 'known') known += 1;
-        else if (st === 'new') fresh += 1;
-        else learning += 1;
-      }
+    for (const lc of lcs) {
+      const p = progressOf(save, lc);
+      if (p !== 'new') done += 1;
+      if (p === 'known') known += 1;
     }
+    return { total: lcs.length, done, known, fresh: lcs.length - done };
+  }
 
-    return { coreTotal, known, learning, fresh };
+  function topicCoreStats(topic, save) {
+    const lcs = topic.patterns.flatMap((pat) => pat.core);
+    const { total, done, known, fresh } = countProgress(lcs, save);
+    return { coreTotal: total, done, known, fresh };
   }
 
   /* ---------------- Patterns screen ---------------- */
 
+  const PATTERNS_NOTE = 'Done: tried at least once. ' +
+    'Known: solved alone three times, days apart.';
+
   let patternsRestoreFocus = null;
 
-  function defaultTopicIdx(topics, save, today) {
+  function defaultTopicIdx(topics, save) {
     for (let i = 0; i < topics.length; i += 1) {
-      const stats = topicCoreStats(topics[i], save, today);
-      if (stats.known < stats.coreTotal) return i;
+      const stats = topicCoreStats(topics[i], save);
+      if (stats.done < stats.coreTotal) return i;
     }
     return 0;
   }
 
   function renderTopicItem(topic, idx, activeIdx, stats) {
     const el = ui().el;
-    const pct = stats.coreTotal > 0 ? Math.round((stats.known / stats.coreTotal) * 100) : 0;
     const isActive = idx === activeIdx;
-
+    const total = stats.coreTotal;
     return el('button', {
       type: 'button',
       className: `topic-item${isActive ? ' is-active' : ''}`,
@@ -73,33 +84,45 @@
     },
       el('div', { className: 'topic-item-row' },
         el('span', { className: 'topic-item-name' }, topic.name),
-        el('span', { className: 'topic-item-count' }, `${stats.known} / ${stats.coreTotal}`)
+        el('span', { className: 'topic-item-count' },
+          `${stats.done} / ${total}`)
       ),
       el('div', { className: 'bar', 'aria-hidden': 'true' },
-        el('div', { className: 'bar-fill', style: { width: `${pct}%` } })
+        el('div', {
+          className: 'bar-known',
+          style: { width: pctWidth(stats.known, total) },
+        }),
+        el('div', {
+          className: 'bar-done',
+          style: { width: pctWidth(stats.done - stats.known, total) },
+        })
       )
     );
   }
 
-  function renderTopicList(topics, activeIdx, save, today) {
+  function renderTopicList(topics, activeIdx, save) {
     const el = ui().el;
-    const items = topics.map((t, idx) =>
-      renderTopicItem(t, idx, activeIdx, topicCoreStats(t, save, today))
-    );
-    return el('nav', { className: 'topic-list', 'aria-label': 'Topics' }, items);
+    const items = topics.map((t, idx) => (
+      renderTopicItem(t, idx, activeIdx, topicCoreStats(t, save))
+    ));
+    return el('nav', { className: 'topic-list', 'aria-label': 'Topics' },
+      items);
   }
 
-  function renderTopicSelect(topics, activeIdx, save, today) {
+  function renderTopicSelect(topics, activeIdx, save) {
     const el = ui().el;
     const options = topics.map((t, idx) => {
-      const stats = topicCoreStats(t, save, today);
+      const stats = topicCoreStats(t, save);
       return el('option', { value: String(idx), selected: idx === activeIdx },
-        `${t.name} (${stats.known}/${stats.coreTotal})`
+        `${t.name} (${stats.done}/${stats.coreTotal})`
       );
     });
 
     return el('div', { className: 'topic-select-wrap' },
-      el('label', { className: 'visually-hidden', htmlFor: 'patterns-topic-select' }, 'Topic'),
+      el('label', {
+        className: 'visually-hidden',
+        htmlFor: 'patterns-topic-select',
+      }, 'Topic'),
       el('select', {
         id: 'patterns-topic-select',
         className: 'select',
@@ -130,24 +153,23 @@
     );
   }
 
-  function renderPatternCard(pat, save, today) {
+  function renderPatternCard(pat, save) {
     const { el, problemRow } = ui();
     const { catalog } = app();
-    const statusOf = store().statusOf;
-    const known = pat.core.filter(
-      (lc) => statusOf(save, lc, today) === 'known'
-    ).length;
+    const { total, done, known } = countProgress(pat.core, save);
     const coreRows = pat.core.map(
       (lc) => problemRow(catalog.get(lc), { mode: 'browse' })
     );
     const extraRows = pat.extra.map(
       (lc) => problemRow(catalog.get(lc), { mode: 'browse', extra: true })
     );
+    const countText = `${done} / ${total} done \u00b7 ${known} known`;
     return el('section', { className: 'pattern-card' },
       el('div', { className: 'pattern-card-head' },
         el('h2', { className: 'card-title' }, pat.name),
-        el('span', { className: 'meta tabular pattern-card-count' },
-          `${known} / ${pat.core.length} known`)
+        el('span', {
+          className: 'meta tabular pattern-card-count',
+        }, countText)
       ),
       renderPatternNotes(pat),
       el('div', { className: 'problem-list' }, coreRows),
@@ -160,7 +182,7 @@
     );
   }
 
-  function renderTopicDetail(topic, save, today) {
+  function renderTopicDetail(topic, save) {
     const el = ui().el;
     let coreCount = 0;
     let extraCount = 0;
@@ -170,25 +192,29 @@
     }
 
     return el('div', { className: 'patterns-detail' },
-      renderPageHead(topic.name, `${coreCount} core · ${extraCount} extra`),
+      renderPageHead(
+        topic.name,
+        `${coreCount} core \u00b7 ${extraCount} extra`,
+        PATTERNS_NOTE
+      ),
       el('div', { className: 'pattern-stack' },
-        topic.patterns.map((pat) => renderPatternCard(pat, save, today))
+        topic.patterns.map((pat) => renderPatternCard(pat, save))
       )
     );
   }
 
   function renderPatterns(root, param) {
-    const { topics, save, today } = app();
-    const t = today();
+    const { topics, save } = app();
     const activeIdx = param != null && param >= 0 && param < topics.length
       ? param
-      : defaultTopicIdx(topics, save, t);
+      : defaultTopicIdx(topics, save);
 
-    const listEl = renderTopicList(topics, activeIdx, save, t);
-    const selectEl = renderTopicSelect(topics, activeIdx, save, t);
-    const detailEl = renderTopicDetail(topics[activeIdx], save, t);
-
-    root.appendChild(ui().el('div', { className: 'split' }, listEl, selectEl, detailEl));
+    const listEl = renderTopicList(topics, activeIdx, save);
+    const selectEl = renderTopicSelect(topics, activeIdx, save);
+    const detailEl = renderTopicDetail(topics[activeIdx], save);
+    const split = ui().el('div', { className: 'split' },
+      listEl, selectEl, detailEl);
+    root.appendChild(split);
 
     if (patternsRestoreFocus === 'list') {
       const activeBtn = listEl.querySelector('.topic-item.is-active');
@@ -221,7 +247,7 @@
     for (const pat of topic.patterns) {
       for (const lc of pat.core.concat(pat.extra)) {
         const p = catalog.get(lc);
-        if (p && p.summary) list.push(p);
+        if (p && (p.question || p.summary)) list.push(p);
       }
     }
     return list;
@@ -352,6 +378,7 @@
           patternName: pat.name,
           topicName: topics[topicIdx].name,
           when: pat.when,
+          idea: pat.idea,
           options: buildQuestionOptions(p, topics),
         };
       }),
@@ -411,12 +438,8 @@
     const el = ui().el;
     const p = q.problem;
     return el('div', { className: 'quiz-feedback' },
-      q.when
-        ? el('div', { className: 'pattern-notes', style: { margin: '0' } },
-          el('p', null, el('span', { className: 'pattern-note-label' }, 'When: '), q.when)
-        )
-        : null,
-      el('p', { className: 'meta', style: { margin: '0' } },
+      renderPatternNotes(q),
+      el('p', { className: 'meta quiz-feedback-prob' },
         el('span', { className: 'pattern-note-label' }, 'Problem: '),
         el('a', {
           className: 'inline-link',
@@ -433,15 +456,41 @@
     );
   }
 
+  function renderQuizRow(label, content, valClass) {
+    const el = ui().el;
+    const ddClass = valClass ? `quiz-row-val ${valClass}` : 'quiz-row-val';
+    return el('div', { className: 'quiz-row' },
+      el('dt', { className: 'pattern-note-label quiz-row-label' }, label),
+      el('dd', { className: ddClass }, content)
+    );
+  }
+
+  function renderQuizPromptBody(p) {
+    const el = ui().el;
+    const q = p.question;
+    if (!q) {
+      return el('p', { className: 'quiz-summary' }, p.summary);
+    }
+    return el('dl', { className: 'quiz-rows' },
+      renderQuizRow('Given', q.q),
+      renderQuizRow('Find', q.g),
+      renderQuizRow('Example', el('code', { className: 'quiz-example' }, q.e)),
+      renderQuizRow('Limits', q.c, 'quiz-limits')
+    );
+  }
+
   function renderQuizQuestionCard(state, onChoose, onNext) {
     const el = ui().el;
     const q = state.questions[state.index];
     const answered = state.selectedIdx !== null;
 
     return el('section', { className: 'card' },
-      el('p', { className: 'quiz-summary' }, q.problem.summary),
+      el('h2', { className: 'card-title quiz-prompt' },
+        'Which pattern would you use?'),
+      renderQuizPromptBody(q.problem),
       el('div', { className: 'quiz-options' },
-        q.options.map((opt, idx) => renderQuizOption(opt, idx, state, onChoose))
+        q.options.map((opt, idx) =>
+          renderQuizOption(opt, idx, state, onChoose))
       ),
       answered ? renderQuizFeedback(q, onNext) : null
     );
@@ -806,21 +855,21 @@
 
   function computeProgressMetrics() {
     const { coreOrder, save, today } = app();
-    const { statusOf, streak } = store();
+    const { streak } = store();
     const t = today();
-    const coreKnown = coreOrder.filter(
-      (lc) => statusOf(save, lc, t) === 'known'
-    ).length;
+    const core = countProgress(coreOrder, save);
     const { dueIn7, resultCounts } = collectProblemProgress(save, t);
-    const last50 = (Array.isArray(save.quizHistory) ? save.quizHistory : [])
-      .slice(-50);
+    const last50 = (
+      Array.isArray(save.quizHistory) ? save.quizHistory : []
+    ).slice(-50);
     const quizRight = last50.filter((item) => item.ok).length;
     const quizPct = last50.length > 0
       ? Math.round((quizRight / last50.length) * 100)
       : 0;
     return {
-      coreKnown,
-      coreTotal: coreOrder.length,
+      coreDone: core.done,
+      coreKnown: core.known,
+      coreTotal: core.total,
       dueIn7,
       streakDays: streak(save, t),
       resultCounts,
@@ -829,11 +878,12 @@
     };
   }
 
-  function renderStatTile(label, value) {
+  function renderStatTile(label, value, sub) {
     const el = ui().el;
     return el('div', { className: 'stat-tile' },
       el('span', { className: 'stat-label' }, label),
-      el('span', { className: 'stat-value' }, value)
+      el('span', { className: 'stat-value' }, value),
+      sub ? el('span', { className: 'stat-sub' }, sub) : null
     );
   }
 
@@ -845,8 +895,9 @@
     const ratingText = String(Math.round(planStats.rating));
     return el('div', { className: 'stat-grid' },
       renderStatTile(
-        'Core known',
-        `${metrics.coreKnown} / ${metrics.coreTotal}`
+        'Core done',
+        `${metrics.coreDone} / ${metrics.coreTotal}`,
+        `${metrics.coreKnown} known`
       ),
       renderStatTile('Unseen level', ratingText),
       renderStatTile('Due in 7 days', String(metrics.dueIn7)),
@@ -1220,7 +1271,9 @@
 
   function renderTopicProgressRow(topic, idx, stats) {
     const el = ui().el;
-    const pct = (n) => (stats.coreTotal > 0 ? `${(n / stats.coreTotal) * 100}%` : '0%');
+    const total = stats.coreTotal;
+    const countText =
+      `${stats.done} / ${total} done \u00b7 ${stats.known} known`;
 
     return el('button', {
       type: 'button',
@@ -1229,22 +1282,39 @@
     },
       el('span', { className: 'topic-progress-name' }, topic.name),
       el('div', { className: 'stack-bar', 'aria-hidden': 'true' },
-        el('div', { className: 'stack-known', style: { width: pct(stats.known) } }),
-        el('div', { className: 'stack-learning', style: { width: pct(stats.learning) } }),
-        el('div', { className: 'stack-new', style: { width: pct(stats.fresh) } })
+        el('div', {
+          className: 'stack-known',
+          style: { width: pctWidth(stats.known, total) },
+        }),
+        el('div', {
+          className: 'stack-done',
+          style: { width: pctWidth(stats.done - stats.known, total) },
+        }),
+        el('div', {
+          className: 'stack-new',
+          style: { width: pctWidth(stats.fresh, total) },
+        })
       ),
-      el('span', { className: 'topic-progress-count' }, `${stats.known} / ${stats.coreTotal} known`)
+      el('span', { className: 'topic-progress-count' }, countText)
     );
   }
 
-  function renderTopicsCard(topics, save, today) {
+  function renderTopicsCard(topics, save) {
     const el = ui().el;
-    return el('section', { className: 'card', 'aria-labelledby': 'progress-topics-title' },
+    return el('section', {
+      className: 'card',
+      'aria-labelledby': 'progress-topics-title',
+    },
       el('div', { className: 'card-head' },
-        el('h2', { id: 'progress-topics-title', className: 'card-title' }, 'By topic')
+        el('h2', {
+          id: 'progress-topics-title',
+          className: 'card-title',
+        }, 'By topic')
       ),
       el('div', { className: 'topic-progress-list' },
-        topics.map((t, idx) => renderTopicProgressRow(t, idx, topicCoreStats(t, save, today)))
+        topics.map((t, idx) => (
+          renderTopicProgressRow(t, idx, topicCoreStats(t, save))
+        ))
       )
     );
   }
@@ -1333,7 +1403,7 @@
         renderStatGrid(metrics, pStats),
         renderUnseenLevelCard(save),
         renderTopicSkillCard(pStats),
-        renderTopicsCard(topics, save, t),
+        renderTopicsCard(topics, save),
         renderRecentCard(metrics),
         renderActivityCard(save, t)
       )

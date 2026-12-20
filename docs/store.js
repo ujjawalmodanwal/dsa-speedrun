@@ -540,19 +540,24 @@
     return { box, due };
   }
 
-  function statusOf(save, lc, today) {
+  function progressOf(save, lc) {
     const p = save && save.problems && save.problems[lc];
     if (!p || !Array.isArray(p.attempts) || p.attempts.length === 0) {
       return 'new';
     }
-    const d = today || todayIso();
-    if (p.due != null && p.due <= d) {
-      return 'due';
-    }
     if ((typeof p.box === 'number' && p.box >= 3) || p.due == null) {
       return 'known';
     }
-    return 'learning';
+    return 'done';
+  }
+
+  function statusOf(save, lc, today) {
+    const prog = progressOf(save, lc);
+    if (prog === 'new') return 'new';
+    const p = save.problems[lc];
+    const d = today || todayIso();
+    if (p.due != null && p.due <= d) return 'due';
+    return prog === 'known' ? 'known' : 'learning';
   }
 
   function parseLcKey(key) {
@@ -691,6 +696,7 @@
     load,
     persist,
     logAttempt,
+    progressOf,
     statusOf,
     dueLcs,
     streak,
