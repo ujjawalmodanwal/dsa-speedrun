@@ -1,322 +1,123 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="dark light" />
-  <title>Shadow &amp; Web | 8-Bit DSA Story Quest</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>DSA Speedrun</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect width='18' height='18' rx='4' fill='%232f7a68'/%3E%3C/svg%3E"
+  />
+  <script>
+    (function () {
+      try {
+        var theme = 'system';
+        var rawV2 = localStorage.getItem('dsa_speedrun_v2');
+        if (rawV2) {
+          var v2 = JSON.parse(rawV2);
+          if (v2 && v2.settings && (v2.settings.theme === 'light' || v2.settings.theme === 'dark')) {
+            theme = v2.settings.theme;
+          }
+        } else {
+          var rawV1 = localStorage.getItem('dsa_speedrun_quest_save_v1');
+          if (rawV1) {
+            var v1 = JSON.parse(rawV1);
+            if (v1 && v1.theme === 'light') {
+              theme = 'light';
+            }
+          }
+        }
+        var root = document.documentElement;
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (theme === 'light' || theme === 'dark') {
+          root.setAttribute('data-theme', theme);
+          if (meta) meta.setAttribute('content', theme);
+        } else {
+          root.removeAttribute('data-theme');
+          if (meta) meta.setAttribute('content', 'light dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <header class="arcade-header">
-    <div class="header-inner">
-      <div class="brand-block">
-        <div class="pixel-emblem" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="42" height="42" aria-hidden="true">
-            <rect x="2" y="2" width="2" height="3" fill="#f0b949" />
-            <rect x="12" y="2" width="2" height="3" fill="#f0b949" />
-            <rect x="3" y="4" width="10" height="8" fill="#1c2333" />
-            <rect x="2" y="5" width="12" height="6" fill="none" stroke="#f0b949" stroke-width="1" />
-            <rect x="4" y="6" width="3" height="2" fill="#edf1f7" />
-            <rect x="9" y="6" width="3" height="2" fill="#edf1f7" />
-            <rect x="6" y="10" width="4" height="2" fill="#e04f5f" />
-            <rect x="7" y="12" width="2" height="2" fill="#e04f5f" />
-          </svg>
-        </div>
-        <div>
-          <p class="eyebrow">METRO-GOTHAM ARCHIVES // ACT CAMPAIGN</p>
-          <h1>SHADOW &amp; WEB: DSA QUEST</h1>
-          <p class="subtitle">Clean 8-bit interview progression across 1,195 LeetCode missions</p>
-        </div>
-      </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#today" class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">DSA Speedrun</span>
+      </a>
 
-      <div class="header-controls">
-        <button type="button" id="next-quest-btn" class="pixel-btn pixel-btn-primary">
-          ★ NEXT MISSION
+      <nav class="top-tabs" aria-label="Primary">
+        <a href="#today" class="tab-btn" data-route="today">Today</a>
+        <a href="#patterns" class="tab-btn" data-route="patterns">Patterns</a>
+        <a href="#quiz" class="tab-btn" data-route="quiz">Quiz</a>
+        <a href="#problems" class="tab-btn" data-route="problems">Problems</a>
+        <a href="#progress" class="tab-btn" data-route="progress">Progress</a>
+      </nav>
+
+      <div class="top-actions">
+        <button type="button" id="session-pill" class="session-pill" hidden>
+          <span class="session-pill-dot" aria-hidden="true"></span>
+          <span class="session-pill-time tabular" id="session-pill-time">00:00</span>
+          <span aria-hidden="true">&middot;</span>
+          <span class="session-pill-title" id="session-pill-title"></span>
         </button>
-        <button type="button" id="story-log-btn" class="pixel-btn">
-          STORY LOG
+
+        <button type="button" id="theme-btn" class="btn btn-icon" aria-label="Theme: System. Switch to light">
+          <svg id="theme-icon-sun" class="icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="3.5" />
+            <path d="M10 2.5v1.5M10 16v1.5M4.7 4.7l1.05 1.05M14.25 14.25l1.05 1.05M2.5 10H4M16 10h1.5M4.7 15.3l1.05-1.05M14.25 5.75l1.05-1.05" />
+          </svg>
+          <svg id="theme-icon-moon" class="icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M16.5 11.8A6.8 6.8 0 0 1 8.2 3.5a6.8 6.8 0 1 0 8.3 8.3Z" />
+          </svg>
         </button>
-        <button type="button" id="theme-toggle-btn" class="pixel-btn" aria-pressed="false">
-          DAY MODE
+
+        <button type="button" id="settings-btn" class="btn btn-icon" aria-label="Settings">
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
         </button>
       </div>
     </div>
-
-    <section class="story-banner" aria-label="Active Story Episode">
-      <div class="story-sprite-frame" id="story-sprite" aria-hidden="true"></div>
-      <div class="story-copy">
-        <div class="story-meta-row">
-          <span class="story-chapter-tag" id="story-chapter-tag">CHAPTER 01</span>
-          <span class="story-unlock-note" id="story-next-unlock">Solve 1 case to begin the patrol</span>
-        </div>
-        <h2 class="story-title" id="story-title">Nightfall Over Metro-Gotham</h2>
-        <p class="story-text" id="story-text">
-          The Syndicate wiped the city ledger. Suit up with the Cowl &amp; Web-Shooters—clear cases in any district to restore control street by street.
-        </p>
-      </div>
-    </section>
-
-    <section class="hud-bar" aria-label="Player Progress Summary">
-      <div class="hud-stat">
-        <span class="hud-label">CASES SOLVED</span>
-        <span class="hud-value" id="hud-solved">0 / 1,195</span>
-      </div>
-      <div class="hud-stat hud-xp-block">
-        <div class="hud-xp-top">
-          <span class="hud-label">CITY CONTROL</span>
-          <span class="hud-value" id="hud-pct">0.0%</span>
-        </div>
-        <div
-          class="pixel-progress"
-          role="progressbar"
-          aria-label="Overall solved progress"
-          aria-valuemin="0"
-          aria-valuemax="1195"
-          aria-valuenow="0"
-          id="global-progress"
-        >
-          <div class="pixel-progress-fill" id="global-progress-fill"></div>
-        </div>
-      </div>
-      <div class="hud-stat">
-        <span class="hud-label">VIGILANTE RANK</span>
-        <span class="hud-value" id="hud-rank">ROOKIE • PEAK 0</span>
-      </div>
-      <div class="hud-stat">
-        <span class="hud-label">STREAK &amp; RE-SOLVE</span>
-        <span class="hud-value" id="hud-streak">0d • 0 QUEUED</span>
-      </div>
-    </section>
-
-    <nav class="toolbar" aria-label="View and Data Controls">
-      <div class="view-tabs" role="group" aria-label="View mode">
-        <button type="button" class="pixel-btn is-active" data-view="cards" aria-pressed="true">
-          DISTRICTS (14)
-        </button>
-        <button type="button" class="pixel-btn" data-view="all" aria-pressed="false">
-          ALL MISSIONS (BY ELO)
-        </button>
-        <button type="button" class="pixel-btn" data-view="resolve" aria-pressed="false">
-          RE-SOLVE QUEUE
-        </button>
-      </div>
-
-      <div class="save-actions">
-        <button type="button" id="export-json-btn" class="pixel-btn">EXPORT SAVE</button>
-        <label for="import-json-input" class="pixel-btn file-btn">
-          IMPORT SAVE
-          <input type="file" id="import-json-input" accept="application/json" class="visually-hidden" />
-        </label>
-        <button type="button" id="export-csv-btn" class="pixel-btn">EXPORT CSV</button>
-        <button type="button" id="reset-save-btn" class="pixel-btn pixel-btn-danger">RESET</button>
-      </div>
-    </nav>
   </header>
 
-  <main id="main-content" tabindex="-1" class="arcade-main">
-    <section id="cards-view" aria-labelledby="cards-heading">
-      <div class="section-bar">
-        <h2 id="cards-heading">CITY DISTRICTS</h2>
-        <div class="inline-field">
-          <label for="card-search-input">FILTER DISTRICT OR PROBLEM</label>
-          <input
-            id="card-search-input"
-            type="search"
-            placeholder="Search district, #, or title..."
-            autocomplete="off"
-          />
-        </div>
-      </div>
+  <main id="main-content" class="main" tabindex="-1"></main>
 
-      <div id="topic-cards-grid" class="topic-cards-grid"></div>
-    </section>
-
-    <section id="global-table-view" hidden aria-labelledby="global-table-heading">
-      <div class="section-bar">
-        <h2 id="global-table-heading">ALL MISSIONS (SORTED BY ELO)</h2>
-        <div class="filters-row">
-          <div class="inline-field">
-            <label for="global-topic-filter">DISTRICT</label>
-            <select id="global-topic-filter">
-              <option value="ALL">All 14 Districts</option>
-            </select>
-          </div>
-          <div class="inline-field">
-            <label for="global-tier-filter">TIER</label>
-            <select id="global-tier-filter">
-              <option value="ALL">All Tiers</option>
-              <option value="Tier 0 (Classic)">Tier 0 (Classic)</option>
-              <option value="Tier 1 (1100-1500)">Tier 1 (1100–1500)</option>
-              <option value="Tier 2 (1500-1750)">Tier 2 (1500–1750)</option>
-              <option value="Tier 3 (1750-1970)">Tier 3 (1750–1970)</option>
-              <option value="Tier 4 (1970-2250)">Tier 4 (1970–2250)</option>
-              <option value="Tier 5 (2250+)">Tier 5 (2250+)</option>
-            </select>
-          </div>
-          <div class="inline-field">
-            <label for="global-status-filter">STATUS</label>
-            <select id="global-status-filter">
-              <option value="ALL">All Statuses</option>
-              <option value="Todo">Todo</option>
-              <option value="Solved">Solved</option>
-              <option value="Needed Hint">Needed Hint</option>
-              <option value="Re-solve">Re-solve</option>
-            </select>
-          </div>
-          <div class="inline-field">
-            <label for="global-search-input">SEARCH</label>
-            <input
-              id="global-search-input"
-              type="search"
-              placeholder="#, title, or tag..."
-              autocomplete="off"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div
-        tabindex="0"
-        role="region"
-        aria-labelledby="global-table-heading"
-        class="table-wrapper"
-      >
-        <table class="quest-table" id="global-quest-table">
-          <caption class="visually-hidden">All filtered DSA missions ordered by Elo rating</caption>
-          <thead>
-            <tr>
-              <th scope="col">Done</th>
-              <th scope="col">Elo</th>
-              <th scope="col">Topic</th>
-              <th scope="col">Problem</th>
-              <th scope="col">Pattern</th>
-              <th scope="col">Status</th>
-              <th scope="col">Notes</th>
-              <th scope="col">Link</th>
-            </tr>
-          </thead>
-          <tbody id="global-quest-tbody"></tbody>
-        </table>
-      </div>
-      <div class="pagination-bar" id="global-pagination"></div>
-    </section>
-  </main>
-
-  <dialog id="quest-dialog" class="pixel-dialog" closedby="any" aria-labelledby="dialog-title">
-    <div class="dialog-shell">
-      <div class="dialog-header">
-        <div>
-          <p class="eyebrow" id="dialog-topic-meta">MISSION DOSSIER</p>
-          <h2 id="dialog-title">Topic Name</h2>
-        </div>
-        <button type="button" id="close-dialog-btn" class="pixel-btn pixel-btn-danger">
-          ✕ CLOSE [ESC]
-        </button>
-      </div>
-
-      <div class="dialog-story-strip" id="dialog-story-strip"></div>
-
-      <div class="dialog-progress-strip">
-        <span id="dialog-progress-text" class="hud-value">0 / 0 CLEARED</span>
-        <div class="pixel-progress" aria-hidden="true">
-          <div class="pixel-progress-fill" id="dialog-progress-fill"></div>
-        </div>
-      </div>
-
-      <div class="dialog-filters">
-        <div class="tier-pills" id="dialog-tier-pills" role="group" aria-label="Filter by Elo Tier">
-          <button type="button" class="pixel-btn is-active" data-tier="ALL" aria-pressed="true">ALL</button>
-          <button type="button" class="pixel-btn" data-tier="Tier 0 (Classic)" aria-pressed="false">T0 CLASSIC</button>
-          <button type="button" class="pixel-btn" data-tier="Tier 1 (1100-1500)" aria-pressed="false">T1 1100+</button>
-          <button type="button" class="pixel-btn" data-tier="Tier 2 (1500-1750)" aria-pressed="false">T2 1500+</button>
-          <button type="button" class="pixel-btn" data-tier="Tier 3 (1750-1970)" aria-pressed="false">T3 1750+</button>
-          <button type="button" class="pixel-btn" data-tier="Tier 4 (1970-2250)" aria-pressed="false">T4 1970+</button>
-          <button type="button" class="pixel-btn" data-tier="Tier 5 (2250+)" aria-pressed="false">T5 2250+</button>
-        </div>
-
-        <div class="filters-row">
-          <div class="inline-field">
-            <label for="dialog-status-filter">STATUS</label>
-            <select id="dialog-status-filter">
-              <option value="ALL">All Statuses</option>
-              <option value="Todo">Todo</option>
-              <option value="Solved">Solved</option>
-              <option value="Needed Hint">Needed Hint</option>
-              <option value="Re-solve">Re-solve</option>
-            </select>
-          </div>
-          <div class="inline-field">
-            <label for="dialog-search-input">SEARCH</label>
-            <input
-              id="dialog-search-input"
-              type="search"
-              placeholder="#, title, or tag..."
-              autocomplete="off"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div
-        tabindex="0"
-        role="region"
-        aria-labelledby="dialog-title"
-        class="table-wrapper dialog-table-wrapper"
-      >
-        <table class="quest-table" id="dialog-quest-table">
-          <caption class="visually-hidden">Problems in selected topic ordered from lowest to highest Elo</caption>
-          <thead>
-            <tr>
-              <th scope="col">Done</th>
-              <th scope="col">#</th>
-              <th scope="col">Elo</th>
-              <th scope="col">Step</th>
-              <th scope="col">Problem</th>
-              <th scope="col">Pattern</th>
-              <th scope="col">Status</th>
-              <th scope="col">Notes</th>
-              <th scope="col">Solve</th>
-            </tr>
-          </thead>
-          <tbody id="dialog-quest-tbody"></tbody>
-        </table>
-      </div>
-    </div>
+  <dialog id="session-dialog" class="app-dialog" closedby="any" aria-labelledby="session-title">
+    <div class="dialog-shell" id="session-dialog-shell"></div>
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-dialog-live></div>
   </dialog>
 
-  <dialog id="story-dialog" class="pixel-dialog" closedby="any" aria-labelledby="story-dialog-title">
-    <div class="dialog-shell">
-      <div class="dialog-header">
-        <div>
-          <p class="eyebrow">METRO-GOTHAM CAMPAIGN CHRONICLE</p>
-          <h2 id="story-dialog-title">STORY CHAPTERS &amp; GADGETS</h2>
-        </div>
-        <button type="button" id="close-story-dialog-btn" class="pixel-btn pixel-btn-danger">
-          ✕ CLOSE [ESC]
-        </button>
-      </div>
-      <div id="story-chapters-list" class="story-chapters-list"></div>
-    </div>
+  <dialog id="mock-dialog" class="app-dialog" closedby="any" aria-labelledby="mock-title">
+    <div class="dialog-shell" id="mock-dialog-shell"></div>
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-dialog-live></div>
   </dialog>
 
-  <footer class="arcade-footer">
-    <p>
-      SHADOW &amp; WEB: DSA QUEST • Progress saved locally in browser <code>localStorage</code> • Export JSON anytime to back up across devices.
-    </p>
-  </footer>
+  <dialog id="settings-dialog" class="app-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-shell" id="settings-dialog-shell"></div>
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-dialog-live></div>
+  </dialog>
 
   <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="data.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="data.js?v=5"></script>
+  <script src="core.js?v=5"></script>
+  <script src="store.js?v=5"></script>
+  <script src="app.js?v=5"></script>
+  <script src="views.js?v=5"></script>
 </body>
 </html>

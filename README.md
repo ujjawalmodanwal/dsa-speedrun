@@ -1,33 +1,74 @@
-# Shadow & Web: 8-Bit DSA Quest Tracker
+# DSA Speedrun
 
-> **Live Tracker:** **[https://ujjawalmodanwal.github.io/dsa-speedrun/](https://ujjawalmodanwal.github.io/dsa-speedrun/)** *(1,195 Elo-graded LeetCode problems across 14 interview topics)*
+> **Live:** **[https://ujjawalmodanwal.github.io/dsa-speedrun/](https://ujjawalmodanwal.github.io/dsa-speedrun/)**
 
-A standalone, zero-build frontend web tracker for structured LeetCode interview preparation, saved locally in your browser's `localStorage`.
+A calm practice app for coding interviews. It trains what an interview
+tests: spotting which idea fits a problem you have not seen, coding it in
+about 30 minutes, and still knowing it weeks later.
 
-## Features
+## A day of practice
 
-- **14 Topic Districts (`docs/data.js`)**: 1,195 problems ordered in a dependency-aware learning sequence (`Arrays Hashing & Prefix Sum` → `Two Pointers` → `Sliding Window` → `Binary Search` → `Stack & Monotonic Stack` → `Linked List & Design` → `Trees & BST` → `Backtracking` → `Tries` → `Heaps & Intervals` → `Greedy` → `Graphs` → `Bit Manipulation` → `Dynamic Programming`), organized into Tier 0 Classics and Zerotrac Elo-graded Tiers 1–5 (`1100` to `2250+`).
-- **Multiple Views**: Browse by **Districts (14)**, search/filter **All Missions (by Elo)**, or work through your **Re-solve Queue**.
-- **Progress & Notes**: Track per-problem status (`Todo`, `Solved`, `Needed Hint`, `Re-solve`), save short takeaways, track streaks/ranks, and toggle Night/Day mode.
-- **Portable Saves**: Progress persists in `localStorage` with one-click **Export Save (JSON)**, **Import Save (JSON)**, and **Export CSV**.
+- **Re-solve**: problems come back after 1, 3, 7, 21, 60 and 120 days.
+  You solve them from a blank editor with the pattern hidden. Needing a
+  hint sends a problem back to the start.
+- **New**: the next problems on the core path, shown with the pattern's
+  "when" and "idea" while you learn it.
+- **Unseen problem**: one rated contest problem you have not seen, with
+  the topic hidden.
+- **Pattern quiz**: read a one-line summary, pick the pattern. Ten
+  questions in about three minutes.
+- **Mock interview**: two problems, 45 minutes, no hints.
 
-## Local Preview
+The practice window has a timer and two hints (the pattern, then the
+idea). After each problem you log how it went: alone in time, alone but
+slow, with a hint, or after reading the solution. You can also note a
+clue and a mistake. That log sets the next re-solve date. Then the app
+shows a follow-up question an interviewer might ask next.
 
-Open [docs/index.html](docs/index.html) directly in a browser or serve `docs/` locally:
+## What's inside
+
+- **Core path** (`docs/core.js`): 17 topics, 71 patterns, 312 problems
+  (179 core, 133 extra). Each pattern has a "when to think of it" line
+  and the key idea. Each problem has a one-line summary for the quiz,
+  and many have an interviewer follow-up.
+- **Rated list** (`docs/data.js`): 1,006 contest problems with ratings,
+  for unseen problems and extra practice.
+
+## Your data
+
+Progress is saved in this browser (`localStorage`). Settings has Export
+save, Import save and Export CSV, so you can move it to another device.
+A save from the old tracker converts by itself the first time the new
+version opens, and the old save stays in the browser untouched.
+
+## Run locally
 
 ```bash
 python3 -m http.server -d docs 8080
 ```
 
-## GitHub Pages Deployment
+## Tests
+
+```bash
+node --test tests/
+```
+
+## GitHub Pages
 
 1. Push `main` to GitHub.
 2. Open **Settings → Pages → Build and deployment**.
-3. Set **Source** to **Deploy from a branch** and select **`main` / `/docs`**.
+3. Set **Source** to **Deploy from a branch** and select **`main` /
+   `/docs`**.
 
-## Repository Structure
+## Files
 
-- [docs/index.html](docs/index.html) — Main application markup and modals
-- [docs/styles.css](docs/styles.css) — 8-bit dark/light theme styling
-- [docs/data.js](docs/data.js) — Embedded 1,195-problem dataset
-- [docs/app.js](docs/app.js) — Client-side state, filters, story progression, and JSON/CSV export
+- [docs/index.html](docs/index.html): the page
+- [docs/styles.css](docs/styles.css): light and dark theme
+- [docs/core.js](docs/core.js): core path
+- [docs/data.js](docs/data.js): rated list
+- [docs/store.js](docs/store.js): save format, re-solve schedule, old-save
+  conversion
+- [docs/app.js](docs/app.js): Today, practice window, mock interview,
+  settings
+- [docs/views.js](docs/views.js): Patterns, Quiz, Problems, Progress
+- [tests/store.test.js](tests/store.test.js): tests for the save logic
