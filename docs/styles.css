@@ -1353,8 +1353,14 @@ dialog.app-dialog::backdrop {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+
+@media (max-width: 859px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 639px) {
@@ -1668,4 +1674,585 @@ dialog.app-dialog::backdrop {
   border-top: 1px solid var(--border);
   font-size: 13px;
   color: var(--text-2);
+}
+
+/* Daily plan Today view, topic chips, drill dialog, settings */
+
+.today-head {
+  margin-bottom: 0;
+}
+
+.today-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.today-date {
+  margin: 4px 0 0;
+}
+
+.today-summary {
+  margin: 10px 0 0;
+}
+
+progress.plan-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+progress.plan-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.plan-progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+  transition: inline-size 150ms ease;
+}
+
+progress.plan-progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 999px;
+  transition: inline-size 150ms ease;
+}
+
+.plan-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-head + .plan-list {
+  margin-top: 6px;
+}
+
+.plan-list-item {
+  min-width: 0;
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.plan-row:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.plan-row:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.plan-marker {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.plan-marker.is-done {
+  background: var(--known-soft);
+  color: var(--known);
+}
+
+.plan-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.plan-row-title {
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.plan-row.is-done .plan-row-title {
+  color: var(--text-2);
+}
+
+.plan-row-sub {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.plan-row-mins {
+  font-size: 13px;
+  color: var(--text-3);
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+@media (max-width: 719px) {
+  .plan-row {
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    padding: 10px 8px;
+    gap: 10px;
+  }
+}
+
+.all-done-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-color: var(--known);
+  background: var(--known-soft);
+}
+
+.all-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.all-done-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.all-done-stats {
+  margin: 0 0 0 24px;
+}
+
+.topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-toggle {
+  max-width: 100%;
+}
+
+.chip-toggle:disabled {
+  cursor: default;
+}
+
+.chip-toggle.is-correct {
+  background: var(--known-soft);
+  border-color: var(--known);
+  color: var(--known);
+}
+
+.chip-toggle.is-wrong {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.drill-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drill-summary-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.drill-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-row .input {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Progress additions: Unseen level line chart & topic table */
+
+.rating-empty {
+  margin: 0;
+}
+
+.rating-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 8px;
+  align-items: stretch;
+  margin-top: 6px;
+}
+
+.rating-y-axis,
+.rating-last-col {
+  position: relative;
+  min-width: 34px;
+  height: 156px;
+}
+
+.rating-y-label {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.rating-last-val {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text);
+}
+
+.rating-plot {
+  position: relative;
+  height: 156px;
+  min-width: 0;
+}
+
+.rating-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.rating-grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rating-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rating-crosshair {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.rating-last-dot,
+.rating-hover-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.rating-last-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.rating-hover-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rating-tooltip {
+  position: absolute;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rating-tooltip[data-edge="mid"][data-vpos="above"] {
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+.rating-tooltip[data-edge="left"][data-vpos="above"] {
+  transform: translate(-4px, calc(-100% - 10px));
+}
+
+.rating-tooltip[data-edge="right"][data-vpos="above"] {
+  transform: translate(calc(-100% + 4px), calc(-100% - 10px));
+}
+
+.rating-tooltip[data-edge="mid"][data-vpos="below"] {
+  transform: translate(-50%, 10px);
+}
+
+.rating-tooltip[data-edge="left"][data-vpos="below"] {
+  transform: translate(-4px, 10px);
+}
+
+.rating-tooltip[data-edge="right"][data-vpos="below"] {
+  transform: translate(calc(-100% + 4px), 10px);
+}
+
+.rating-scrub {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+  border-radius: 4px;
+}
+
+.rating-scrub:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.rating-x-axis {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.skill-table-wrap {
+  container-type: inline-size;
+  margin-top: 8px;
+}
+
+.skill-table {
+  width: 100%;
+  border-collapse: collapse;
+  --label-2: "Spot";
+  --label-3: "Solve";
+}
+
+.skill-table thead th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: left;
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-table thead th:first-child {
+  width: 44%;
+}
+
+.skill-table thead th:not(:first-child) {
+  width: 28%;
+}
+
+.skill-table thead th:last-child {
+  padding-right: 0;
+}
+
+.skill-table tbody th,
+.skill-table tbody td {
+  padding: 10px 12px 10px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.skill-table tbody td:last-child {
+  padding-right: 0;
+}
+
+.skill-table tbody tr:not(:last-child) :is(th, td) {
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-topic-cell {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.skill-topic-name {
+  margin-right: 8px;
+}
+
+.skill-focus {
+  background: var(--accent-soft);
+  color: var(--accent);
+  vertical-align: middle;
+}
+
+.skill-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.skill-bar-track {
+  flex: 1 1 auto;
+  min-width: 40px;
+  max-width: 140px;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.skill-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 150ms ease;
+}
+
+.skill-pct {
+  font-size: 13px;
+  color: var(--text);
+  min-width: 3em;
+  text-align: right;
+}
+
+.skill-empty {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+@container (width < 460px) {
+  .skill-table,
+  .skill-table tbody {
+    display: block;
+  }
+
+  .skill-table thead {
+    display: none;
+  }
+
+  .skill-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+    padding: 10px 0;
+  }
+
+  .skill-table tbody tr:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .skill-table tbody tr:not(:last-child) :is(th, td) {
+    border-bottom: 0;
+  }
+
+  .skill-table tbody th {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  .skill-table tbody td {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+  }
+
+  .skill-table tbody td:nth-child(2)::before {
+    content: var(--label-2);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  .skill-table tbody td:nth-child(3)::before {
+    content: var(--label-3);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  .skill-bar-track {
+    max-width: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .skill-bar-track {
+    border: 1px solid CanvasText;
+  }
+
+  .skill-bar-fill,
+  .rating-last-dot,
+  .rating-hover-dot {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .rating-line {
+    stroke: Highlight;
+  }
 }

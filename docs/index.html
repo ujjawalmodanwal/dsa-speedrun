@@ -47,7 +47,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
@@ -102,6 +102,11 @@
     <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-dialog-live></div>
   </dialog>
 
+  <dialog id="drill-dialog" class="app-dialog" closedby="any" aria-labelledby="drill-title">
+    <div class="dialog-shell" id="drill-dialog-shell"></div>
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-dialog-live></div>
+  </dialog>
+
   <dialog id="mock-dialog" class="app-dialog" closedby="any" aria-labelledby="mock-title">
     <div class="dialog-shell" id="mock-dialog-shell"></div>
     <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-dialog-live></div>
@@ -114,10 +119,12 @@
 
   <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="data.js?v=5"></script>
-  <script src="core.js?v=5"></script>
-  <script src="store.js?v=5"></script>
-  <script src="app.js?v=5"></script>
-  <script src="views.js?v=5"></script>
+  <script src="data.js?v=6"></script>
+  <script src="core.js?v=6"></script>
+  <script src="store.js?v=6"></script>
+  <script src="plan.js?v=6"></script>
+  <script src="app.js?v=6"></script>
+  <script src="views.js?v=6"></script>
+  <script src="today.js?v=6"></script>
 </body>
 </html>
