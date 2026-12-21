@@ -12,7 +12,7 @@
     'Re-solve': 3,
   };
   const VALID_RESULTS = new Set(['alone', 'slow', 'hint', 'solution']);
-  const SOLVED_RESULTS = new Set(['alone', 'slow']);
+  const SOLVED_RESULTS = new Set(['alone', 'slow', 'hint']);
   const VALID_THEMES = new Set(['system', 'light', 'dark']);
   const SCORES = { alone: 1, slow: 0.6, hint: 0.3, solution: 0 };
   const RATING_MIN = 800;
@@ -552,8 +552,8 @@
     return 'done';
   }
 
-  // For the counts: solved alone at least once, tried with help only, or
-  // new. A later re-solve never lowers it.
+  // For the counts: solved (alone or with a hint) at least once, only
+  // read the solution, or new. A later re-solve never lowers it.
   function solvedOf(save, lc) {
     const p = save && save.problems && save.problems[lc];
     if (!p || !Array.isArray(p.attempts) || p.attempts.length === 0) {

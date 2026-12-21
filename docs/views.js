@@ -50,29 +50,32 @@
     };
   }
 
-  function topicCoreStats(topic, save) {
-    const lcs = topic.patterns.flatMap((pat) => pat.core);
-    const { total, solved, tried, fresh } = countProgress(lcs, save);
-    return { coreTotal: total, solved, tried, fresh };
+  // Every problem listed under a topic: core and extra.
+  function topicLcs(topic) {
+    return topic.patterns.flatMap((pat) => pat.core.concat(pat.extra));
+  }
+
+  function topicStats(topic, save) {
+    return countProgress(topicLcs(topic), save);
   }
 
   function solvedText(solved, tried, total) {
     const base = `${solved} / ${total} solved`;
-    return tried > 0 ? `${base} \u00b7 ${tried} with help` : base;
+    return tried > 0 ? `${base} \u00b7 ${tried} tried` : base;
   }
 
   /* ---------------- Patterns screen ---------------- */
 
-  const PATTERNS_NOTE = 'Solved: you marked it Alone at least once ' +
-    '(in time or slow). With help: you used a hint or read the solution, ' +
-    'and have not solved it alone yet.';
+  const PATTERNS_NOTE = 'Counts include the Extra problems. ' +
+    'Solved: you marked it Alone or With a hint at least once. ' +
+    'Tried: you only read the solution so far.';
 
   let patternsRestoreFocus = null;
 
   function defaultTopicIdx(topics, save) {
     for (let i = 0; i < topics.length; i += 1) {
-      const stats = topicCoreStats(topics[i], save);
-      if (stats.fresh > 0) return i;
+      const core = topics[i].patterns.flatMap((pat) => pat.core);
+      if (countProgress(core, save).fresh > 0) return i;
     }
     return 0;
   }
@@ -80,7 +83,7 @@
   function renderTopicItem(topic, idx, activeIdx, stats) {
     const el = ui().el;
     const isActive = idx === activeIdx;
-    const total = stats.coreTotal;
+    const total = stats.total;
     return el('button', {
       type: 'button',
       className: `topic-item${isActive ? ' is-active' : ''}`,
@@ -111,7 +114,7 @@
   function renderTopicList(topics, activeIdx, save) {
     const el = ui().el;
     const items = topics.map((t, idx) => (
-      renderTopicItem(t, idx, activeIdx, topicCoreStats(t, save))
+      renderTopicItem(t, idx, activeIdx, topicStats(t, save))
     ));
     return el('nav', { className: 'topic-list', 'aria-label': 'Topics' },
       items);
@@ -120,9 +123,9 @@
   function renderTopicSelect(topics, activeIdx, save) {
     const el = ui().el;
     const options = topics.map((t, idx) => {
-      const stats = topicCoreStats(t, save);
+      const stats = topicStats(t, save);
       return el('option', { value: String(idx), selected: idx === activeIdx },
-        `${t.name} (${stats.solved}/${stats.coreTotal})`
+        `${t.name} (${stats.solved}/${stats.total})`
       );
     });
 
@@ -164,7 +167,9 @@
   function renderPatternCard(pat, save) {
     const { el, problemRow } = ui();
     const { catalog } = app();
-    const { total, solved, tried } = countProgress(pat.core, save);
+    const { total, solved, tried } = countProgress(
+      pat.core.concat(pat.extra), save
+    );
     const coreRows = pat.core.map(
       (lc) => problemRow(catalog.get(lc), { mode: 'browse' })
     );
@@ -862,10 +867,11 @@
   }
 
   function computeProgressMetrics() {
-    const { coreOrder, save, today } = app();
+    const { coreOrder, topics, save, today } = app();
     const { streak } = store();
     const t = today();
     const core = countProgress(coreOrder, save);
+    const all = countProgress(topics.flatMap(topicLcs), save);
     const { dueIn7, resultCounts } = collectProblemProgress(save, t);
     const last50 = (
       Array.isArray(save.quizHistory) ? save.quizHistory : []
@@ -875,8 +881,9 @@
       ? Math.round((quizRight / last50.length) * 100)
       : 0;
     return {
+      solved: all.solved,
+      total: all.total,
       coreSolved: core.solved,
-      coreTried: core.tried,
       coreTotal: core.total,
       dueIn7,
       streakDays: streak(save, t),
@@ -903,9 +910,9 @@
     const ratingText = String(Math.round(planStats.rating));
     return el('div', { className: 'stat-grid' },
       renderStatTile(
-        'Core solved',
-        `${metrics.coreSolved} / ${metrics.coreTotal}`,
-        metrics.coreTried > 0 ? `${metrics.coreTried} with help` : null
+        'Solved',
+        `${metrics.solved} / ${metrics.total}`,
+        `${metrics.coreSolved} / ${metrics.coreTotal} core`
       ),
       renderStatTile('Unseen level', ratingText),
       renderStatTile('Due in 7 days', String(metrics.dueIn7)),
@@ -1279,7 +1286,7 @@
 
   function renderTopicProgressRow(topic, idx, stats) {
     const el = ui().el;
-    const total = stats.coreTotal;
+    const total = stats.total;
     const countText = solvedText(stats.solved, stats.tried, total);
 
     return el('button', {
@@ -1320,7 +1327,7 @@
       ),
       el('div', { className: 'topic-progress-list' },
         topics.map((t, idx) => (
-          renderTopicProgressRow(t, idx, topicCoreStats(t, save))
+          renderTopicProgressRow(t, idx, topicStats(t, save))
         ))
       )
     );

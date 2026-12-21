@@ -421,7 +421,7 @@ test('progressOf returns new, done, and known regardless of due date', () => {
   assert.equal(store.progressOf(save, 1480), 'known');
 });
 
-test('solvedOf counts a problem once it is marked solved alone', () => {
+test('solvedOf counts a problem once it is marked solved, even with a hint', () => {
   const save = store.emptySave();
   const isCore = (lc) => lc >= 1 && lc <= 3;
   const log = (lc, result, today) => (
@@ -439,7 +439,9 @@ test('solvedOf counts a problem once it is marked solved alone', () => {
   log(2, 'slow', '2026-12-19');
   assert.equal(store.solvedOf(save, 2), 'solved');
   log(3, 'hint', '2026-12-19');
-  assert.equal(store.solvedOf(save, 3), 'tried');
+  assert.equal(store.solvedOf(save, 3), 'solved');
+  log(4, 'solution', '2026-12-19');
+  assert.equal(store.solvedOf(save, 4), 'tried');
 });
 
 test('dueLcs sorts by due asc, then box asc, then numeric lc asc', () => {
