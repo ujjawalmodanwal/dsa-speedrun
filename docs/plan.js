@@ -686,8 +686,14 @@
       'Path first: new core problems fill your day until you have tried ' +
       `every one (${st.coreLeft} left). You can turn this off in Settings.`,
     ];
-    if (info.busy) {
-      notes.push(`More re-solve time today: ${info.due.length} are due.`);
+    if (info.waiting > 0) {
+      const more = info.waiting === 1
+        ? '1 more is due and waits'
+        : `${info.waiting} more are due and wait`;
+      notes.push(
+        `Re-solves take at most a third of your day. ${more} in Problems ` +
+        'under Due.'
+      );
     }
     return notes;
   }
@@ -791,9 +797,35 @@
     });
   }
 
+  // Path first starts a new pattern on each day with three or more new
+  // problems: when they all continue patterns begun before, the last one
+  // makes way for the first problem of the next pattern.
+  function openNewPattern(ctx, pool, count) {
+    if (count < 3) return pool;
+    const patternOf = (lc) => {
+      const entry = getEntry(ctx.catalog, lc);
+      return entry && entry.core
+        ? `${entry.core.topicIdx}:${entry.core.patternIdx}`
+        : null;
+    };
+    const coreOrder = ctx.coreOrder || [];
+    const begun = new Set(
+      coreOrder.filter((lc) => hasAttempt(ctx.save, lc)).map(patternOf)
+    );
+    if (pool.slice(0, count).some((lc) => !begun.has(patternOf(lc)))) {
+      return pool;
+    }
+    const opener = coreOrder.find(
+      (lc) => !hasAttempt(ctx.save, lc) && !begun.has(patternOf(lc))
+    );
+    if (opener == null) return pool;
+    const rest = pool.filter((lc) => lc !== opener);
+    return rest.slice(0, count - 1).concat(opener, rest.slice(count - 1));
+  }
+
   function buildPlanLists(ctx, st, planInfo) {
     const { phase, minutes, mockDay, resolveMins, cap } = planInfo;
-    const newPool = selectNewLcs(ctx, st.topics, cap);
+    const pathPool = selectNewLcs(ctx, st.topics, cap);
     const drillCount = phase === 'rest' || minutes <= 60
       ? 2
       : minutes >= 180 ? 4 : 3;
@@ -801,12 +833,15 @@
       drillCount * st.est.drill +
       (mockDay ? st.est.mock : 0) +
       resolveMins;
-    const limits = { cap: newPool.length, minNew: planInfo.minNew };
+    const limits = { cap: pathPool.length, minNew: planInfo.minNew };
     const { unseenCount, newCount } = planInfo.pathFirst
       ? countPathFirst(limits, minutes - fixedMins, st.est)
       : countUnseenAndNew(
         phase, minutes, mockDay, limits, minutes - fixedMins, st.est
       );
+    const newPool = planInfo.pathFirst
+      ? openNewPattern(ctx, pathPool, newCount)
+      : pathPool;
     const counts = { newPool, drillCount, unseenCount, newCount };
     const items = createPlanItems(st, phase, counts, planInfo);
     const extra = buildExtraItems(ctx, st, planInfo, counts);
@@ -814,10 +849,12 @@
   }
 
   // More than 5 left over at a third of the day: re-solves get half of it.
-  function planResolves(save, due, est, minutes, phase) {
+  // Path first keeps them to a third, so new problems keep the rest.
+  function planResolves(save, due, est, minutes, phase, pathFirst) {
     const maxRes = phase === 'rest' ? 3 : Infinity;
     const first = buildResolves(save, due, est, 0.35 * minutes, maxRes);
-    if (phase === 'rest' || due.length - first.resolves.length <= 5) {
+    const leftOver = due.length - first.resolves.length;
+    if (pathFirst || phase === 'rest' || leftOver <= 5) {
       return { ...first, busy: false };
     }
     const more = buildResolves(save, due, est, 0.5 * minutes, maxRes);
@@ -840,7 +877,7 @@
     const mockDay = mock.mockDay && !pathFirst;
     const due = store.dueLcs(save, today);
     const { resolves, resolveMins, busy } = planResolves(
-      save, due, st.est, minutes, phase
+      save, due, st.est, minutes, phase, pathFirst
     );
     const waiting = due.length - resolves.length;
     const { cap, minNew, paced } = pathFirst

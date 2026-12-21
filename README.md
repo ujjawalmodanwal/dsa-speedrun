@@ -28,12 +28,16 @@ own results, so you never pick topics, counts or difficulty:
    once a week and more often as an interview date gets close.
 
 **Path first** (on by default): until you have tried every core problem,
-the day is the warm-up, the drill, any re-solves that are due, and new
-core problems in path order. Unseen problems and mocks wait until the
-path is done. Turn it off in Settings to get the mixed plan below.
+the day is the warm-up, the drill, re-solves that are due, and new core
+problems in path order. Re-solves take at most a third of the day; the
+rest wait in Problems under Due. A day with three or more new problems
+always starts at least one new pattern. Unseen problems and mocks wait
+until the path is done. Turn it off in Settings to get the mixed plan
+below.
 
 In the mixed plan, topics you spot or solve least often come up more.
-When more than five re-solves are waiting, new problems pause. Once half
+When more than five re-solves are waiting, re-solves get half the day
+and new problems drop to one a day. Once half
 the path is done, the plan leans further toward unseen problems.
 Settings has the daily time (3 hours by default), an optional interview
 date and the Path first switch.

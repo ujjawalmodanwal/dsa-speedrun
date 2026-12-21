@@ -384,6 +384,44 @@ test('path first fills the day with new core problems, no unseen problems', () =
   assert.deepEqual([added.key, added.lc], ['n-12', 12]);
 });
 
+test('path first keeps re-solves to a third of the day', () => {
+  const save = store.emptySave();
+  save.settings.pathFirst = true;
+  // 10 due at 180 min: 63 min fits 4 full re-solves; the other 6 wait
+  // instead of taking half the day, so three new problems still fit.
+  logCore(save, [1, 2, 3, 11, 12, 13, 21, 22, 23, 31], '2026-12-18', 'hint', 'new');
+  const p = plan.build(makeCtx(save, '2026-12-19'));
+  assert.equal(p.items.filter((i) => i.kind === 'resolve').length, 4);
+  assert.equal(p.items.filter((i) => i.kind === 'new').length, 3);
+  assert.ok(p.notes.includes(
+    'Re-solves take at most a third of your day. ' +
+    '6 more are due and wait in Problems under Due.'
+  ));
+});
+
+test('path first starts a new pattern on a day with three new problems', () => {
+  const save = store.emptySave();
+  save.settings.minutes = 120;
+  save.settings.pathFirst = true;
+  // Arrays & Hashing and Two Pointers are begun. 2, 3 and 12 would all
+  // continue them, so 12 makes way for 21 and is next under If you have time.
+  logCore(save, [1, 11], '2026-12-18');
+  const p = plan.build(makeCtx(save, '2026-12-19'));
+  assert.deepEqual(
+    p.items.filter((it) => it.kind === 'new').map((it) => it.lc),
+    [2, 3, 21]
+  );
+  assert.deepEqual([p.extra[0].kind, p.extra[0].lc], ['new', 12]);
+
+  // Two new problems keep the path order.
+  save.settings.minutes = 90;
+  const short = plan.build(makeCtx(save, '2026-12-19'));
+  assert.deepEqual(
+    short.items.filter((it) => it.kind === 'new').map((it) => it.lc),
+    [2, 3]
+  );
+});
+
 test('path first is on by default, skips mocks, and ends with the core path', () => {
   const today = '2026-12-19';
   const fixture = buildFixture();
