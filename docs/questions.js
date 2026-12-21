@@ -787,6 +787,12 @@ window.DSA_QUESTIONS = {
     e: "nums = [1,2,3,1,2,3], k = 2 → false (matching values are 3 steps apart)",
     c: "1 to 10^5 integers between -10^9 and 10^9; k is between 0 and 10^5.",
   },
+  220: {
+    q: "You are given an integer array nums and two integers indexDiff and valueDiff. Look for two different indices i and j where |i - j| is at most indexDiff and |nums[i] - nums[j]| is at most valueDiff.",
+    g: "Return true if such a pair of indices exists, or false otherwise.",
+    e: "nums = [1,2,3,1], indexDiff = 3, valueDiff = 0 → true (indices 0 and 3 both hold 1)",
+    c: "2 to 10^5 numbers, each between -10^9 and 10^9; indexDiff is from 1 to the array length; valueDiff is from 0 to 10^9.",
+  },
   221: {
     q: "You are given an m × n matrix whose cells contain the characters '0' or '1'.",
     g: "Return the area of the largest square containing only '1' characters.",
@@ -1429,6 +1435,12 @@ window.DSA_QUESTIONS = {
     e: "prices=[1,3,2,8,4,9], fee=2 → 8 (buy at 1 and sell at 8 for 8 - 1 - 2 = 5, then buy at 4 and sell at 9 for 9 - 4 - 2 = 3)",
     c: "1 to 5 × 10^4 days; 1 <= prices[i] < 5 × 10^4; 0 <= fee < 5 × 10^4.",
   },
+  715: {
+    q: "Design a RangeModule class that tracks numbers. addRange(left, right) starts tracking every number from left up to, but not including, right. removeRange(left, right) stops tracking those numbers. queryRange(left, right) asks whether all of them are tracked.",
+    g: "Return true from queryRange if every number in the range is tracked right now, or false otherwise.",
+    e: "addRange(10, 20), removeRange(14, 16), queryRange(10, 14), queryRange(13, 15), queryRange(16, 17) → true, false, true",
+    c: "1 <= left < right <= 10^9; at most 10^4 calls in total.",
+  },
   721: {
     q: "Each entry in accounts is [name, email1, email2, ...]. Any two accounts sharing at least one email address belong to the same person. Different people may have the same name, while all accounts of one person use the same name.",
     g: "Merge each person's accounts and return lists of [name, ...sorted unique emails] in any order.",
@@ -1445,6 +1457,12 @@ window.DSA_QUESTIONS = {
     q: "Build a calendar that stores non-overlapping events. Calling book(startTime, endTime) asks for the half-open interval from startTime up to, but not including, endTime. Add the event and return true only if no existing event shares any moment with it. Otherwise reject it and return false.",
     g: "Implement MyCalendar with book(startTime, endTime) returning whether the event was booked.",
     e: "MyCalendar: book(10,20), book(15,25), book(20,30) → true, false, true (20 is excluded from [10,20), so [20,30) fits)",
+    c: "0 <= startTime < endTime <= 10^9; up to 1000 calls to book.",
+  },
+  731: {
+    q: "Build a calendar where book(startTime, endTime) asks to add an event from startTime up to, but not including, endTime. Two events may overlap, but the event is rejected if some moment would then be covered by three events.",
+    g: "Implement MyCalendarTwo with book returning true if the event was added, or false if it would cause a triple booking.",
+    e: "book(10,20), book(50,60), book(10,40), book(5,15), book(5,10), book(25,55) → true, true, true, false, true, true (5 to 15 would triple-book 10 to 15)",
     c: "0 <= startTime < endTime <= 10^9; up to 1000 calls to book.",
   },
   732: {
@@ -1663,6 +1681,12 @@ window.DSA_QUESTIONS = {
     e: "ping 1, ping 100, ping 3001, ping 3002 → 1, 2, 3, 3 (at t=3002, window [2,3002] excludes t=1)",
     c: "1 <= t <= 10^9 with strictly increasing t; up to 10^4 calls to ping.",
   },
+  943: {
+    q: "You are given an array words of unique lowercase strings, where no word is a substring of another. Build a single string that contains every word as a substring.",
+    g: "Return a shortest such string; if several have the smallest length, return any of them.",
+    e: "words = [\"alex\",\"loves\",\"leetcode\"] → \"alexlovesleetcode\" (no word ends the way another begins, so any order of the three works)",
+    c: "1 to 12 unique words, each with 1 to 20 lowercase letters.",
+  },
   947: {
     q: "There are n stones placed at distinct integer coordinates [x, y] on a 2D plane. You may remove a stone whenever at least one other unremoved stone shares its row x or its column y.",
     g: "Return the maximum number of stones you can remove.",
@@ -1764,6 +1788,12 @@ window.DSA_QUESTIONS = {
     g: "Return true if the car never holds more than capacity riders at any point, or false otherwise.",
     e: "trips=[[2,1,5],[3,3,7]], capacity=4 → false (at location 3, 2 + 3 = 5 riders exceed capacity 4)",
     c: "1 to 1000 trips; 1 to 100 riders per trip; 0 <= from < to <= 1000; capacity is from 1 to 10^5.",
+  },
+  1125: {
+    q: "You are given a list of required skills and a list of people, where people[i] lists the skills of person i. A team is sufficient if every required skill is held by at least one member. A sufficient team always exists.",
+    g: "Return the indices of any sufficient team of the smallest possible size, in any order.",
+    e: "req_skills = [\"java\",\"nodejs\",\"reactjs\"], people = [[\"java\"],[\"nodejs\"],[\"nodejs\",\"reactjs\"]] → [0,2]",
+    c: "1 to 16 required skills and 1 to 60 people; each person has 0 to 16 skills, all from the required list; skill names have 1 to 16 lowercase letters.",
   },
   1140: {
     q: "Stone piles sit in a row with piles[i] stones each. Starting with M = 1 and Alice moving first, players alternate taking every stone from the first X remaining piles (1 <= X <= 2M), then updating M = max(M, X), until no piles remain. Both play optimally.",
@@ -1873,6 +1903,12 @@ window.DSA_QUESTIONS = {
     e: "stoneValue=[1,2,3,7] → \"Bob\" (even if Alice takes 1+2+3 = 6, Bob takes 7 and wins)",
     c: "1 to 5 × 10^4 stones; values are between -1000 and 1000.",
   },
+  1434: {
+    q: "There are n people and 40 types of hats, labelled 1 to 40, and hats[i] lists the hats that person i likes. Each person must wear one hat they like, and no two people may wear the same hat.",
+    g: "Return the number of ways to hand out the hats, modulo 10^9 + 7.",
+    e: "hats = [[3,4],[4,5],[5]] → 1 (person 2 must take hat 5, so person 1 takes 4 and person 0 takes 3)",
+    c: "1 to 10 people; each likes 1 to 40 different hats, labelled 1 to 40.",
+  },
   1438: {
     q: "You are given an array of positive integers nums and a non-negative integer limit. In a valid contiguous subarray, the absolute difference |a - b| between every pair of its elements must be at most limit.",
     g: "Return the length of the longest valid contiguous subarray.",
@@ -1957,6 +1993,12 @@ window.DSA_QUESTIONS = {
     e: "intervals=[[1,4],[2,4],[3,6],[4,4]], queries=[2,3,4,5] → [3,3,1,4] (query 4 hits [4,4] of size 1)",
     c: "1 to 10^5 intervals and queries; 1 <= left <= right <= 10^7; queries are 1 to 10^7.",
   },
+  1879: {
+    q: "You are given two integer arrays nums1 and nums2 of the same length n, and you may rearrange nums2 in any order. Their XOR sum is (nums1[0] XOR nums2[0]) + (nums1[1] XOR nums2[1]) + ... across every position.",
+    g: "Return the smallest XOR sum you can reach by rearranging nums2.",
+    e: "nums1 = [1,2], nums2 = [2,3] → 2 (rearrange nums2 to [3,2]: (1 XOR 3) + (2 XOR 2) = 2 + 0)",
+    c: "1 to 14 numbers in each array, each between 0 and 10^7.",
+  },
   1905: {
     q: "Two m x n binary grids grid1 and grid2 mark land (1) and water (0), with water outside the borders. An island is a maximal 4-directionally connected group of 1s. A grid2 island counts as a sub-island if every cell of it is also 1 in grid1.",
     g: "Return the number of sub-islands in grid2.",
@@ -2011,6 +2053,12 @@ window.DSA_QUESTIONS = {
     e: "grid=[[0,1,1],[1,1,0],[1,1,0]] → 2 (removing (0,1) and (0,2) opens a path along the top and right edge)",
     c: "1 <= m, n <= 10^5 with 2 <= m × n <= 10^5; cells are 0 or 1; (0, 0) and (m - 1, n - 1) are 0.",
   },
+  2349: {
+    q: "Design a NumberContainers class. change(index, number) fills the container at index with number, replacing any number already there. find(number) asks for the smallest index whose container holds number right now.",
+    g: "Return that smallest index from find, or -1 if no container holds the number.",
+    e: "find(10), change(2,10), change(1,10), change(3,10), change(5,10), find(10), change(1,20), find(10) → -1, 1, 2",
+    c: "Each index and number is between 1 and 10^9; at most 10^5 calls in total to change and find.",
+  },
   2392: {
     q: "Place each integer 1 to k once into a k x k matrix (leaving other cells 0). Every [above, below] in rowConditions requires above in a strictly higher row than below, and every [left, right] in colConditions requires left in a strictly earlier column than right.",
     g: "Return any valid k x k matrix, or an empty matrix [] if impossible.",
@@ -2040,6 +2088,18 @@ window.DSA_QUESTIONS = {
     g: "Return the maximum length of such a subsequence.",
     e: "nums=[4,2,1,4,3,4,5,8,15], k=3 → 5 ([1,3,4,5,8]; 15 cannot follow 8 since 15 - 8 = 7 > 3)",
     c: "1 to 10^5 numbers; each number and k are from 1 to 10^5.",
+  },
+  2741: {
+    q: "You are given an array nums of n distinct positive integers. A permutation (an ordering) of nums is special if, for every pair of neighbouring elements, one of the two divides the other exactly.",
+    g: "Return the number of special permutations, modulo 10^9 + 7.",
+    e: "nums = [2,3,6] → 2 ([3,6,2] and [2,6,3])",
+    c: "2 to 14 numbers, each between 1 and 10^9.",
+  },
+  2817: {
+    q: "You are given an integer array nums and an integer x. Consider every pair of indices i and j that are at least x apart, so |i - j| is at least x.",
+    g: "Return the minimum absolute difference between nums[i] and nums[j] over all such pairs.",
+    e: "nums = [4,3,2,4], x = 2 → 0 (indices 0 and 3 both hold 4 and are 3 apart)",
+    c: "1 to 10^5 numbers, each between 1 and 10^9; x is from 0 to the array length minus 1.",
   },
   2976: {
     q: "You have lowercase strings source and target of length n, plus rules replacing character original[i] with changed[i] at cost cost[i] (the same pair may repeat with different costs). Replace single characters in source any number of times.",

@@ -51,8 +51,8 @@ next.
 
 ## What's inside
 
-- **Core path** (`docs/core.js`): 18 topics, 79 patterns, 341 problems
-  (194 core, 147 extra). Each pattern has a "when to think of it" line
+- **Core path** (`docs/core.js`): 18 topics, 81 patterns, 351 problems
+  (200 core, 151 extra). Each pattern has a "when to think of it" line
   and the key idea. Each problem has a one-line summary, and many have
   an interviewer follow-up.
 - **Quiz questions** (`docs/questions.js`): each core-path problem in
