@@ -51,6 +51,7 @@ test('exposes exact section 3 API on window.DSA.store', () => {
     'persist',
     'logAttempt',
     'progressOf',
+    'solvedOf',
     'statusOf',
     'dueLcs',
     'streak',
@@ -418,6 +419,27 @@ test('progressOf returns new, done, and known regardless of due date', () => {
 
   log(1480, 'alone', '2026-12-19');
   assert.equal(store.progressOf(save, 1480), 'known');
+});
+
+test('solvedOf counts a problem once it is marked solved alone', () => {
+  const save = store.emptySave();
+  const isCore = (lc) => lc >= 1 && lc <= 3;
+  const log = (lc, result, today) => (
+    store.logAttempt(save, lc, { result }, { isCore, today })
+  );
+
+  assert.equal(store.solvedOf(save, 1), 'new');
+  log(1, 'solution', '2026-12-18');
+  assert.equal(store.solvedOf(save, 1), 'tried');
+  log(1, 'alone', '2026-12-19');
+  assert.equal(store.solvedOf(save, 1), 'solved');
+  log(1, 'solution', '2026-12-22');
+  assert.equal(store.solvedOf(save, 1), 'solved');
+
+  log(2, 'slow', '2026-12-19');
+  assert.equal(store.solvedOf(save, 2), 'solved');
+  log(3, 'hint', '2026-12-19');
+  assert.equal(store.solvedOf(save, 3), 'tried');
 });
 
 test('dueLcs sorts by due asc, then box asc, then numeric lc asc', () => {

@@ -1488,13 +1488,13 @@ dialog.app-dialog::backdrop {
   display: flex;
 }
 
-.bar-known {
+.bar-solved {
   height: 100%;
   background: var(--accent);
   transition: width 150ms ease;
 }
 
-.bar-done {
+.bar-tried {
   height: 100%;
   background: var(--accent-mid);
   transition: width 150ms ease;
@@ -1509,12 +1509,12 @@ dialog.app-dialog::backdrop {
   display: flex;
 }
 
-.stack-known {
+.stack-solved {
   height: 100%;
   background: var(--accent);
 }
 
-.stack-done {
+.stack-tried {
   height: 100%;
   background: var(--accent-mid);
 }

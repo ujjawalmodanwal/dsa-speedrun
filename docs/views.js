@@ -37,34 +37,42 @@
   }
 
   function countProgress(lcs, save) {
-    const progressOf = store().progressOf;
-    let done = 0;
-    let known = 0;
+    const solvedOf = store().solvedOf;
+    let solved = 0;
+    let tried = 0;
     for (const lc of lcs) {
-      const p = progressOf(save, lc);
-      if (p !== 'new') done += 1;
-      if (p === 'known') known += 1;
+      const s = solvedOf(save, lc);
+      if (s === 'solved') solved += 1;
+      else if (s === 'tried') tried += 1;
     }
-    return { total: lcs.length, done, known, fresh: lcs.length - done };
+    return {
+      total: lcs.length, solved, tried, fresh: lcs.length - solved - tried,
+    };
   }
 
   function topicCoreStats(topic, save) {
     const lcs = topic.patterns.flatMap((pat) => pat.core);
-    const { total, done, known, fresh } = countProgress(lcs, save);
-    return { coreTotal: total, done, known, fresh };
+    const { total, solved, tried, fresh } = countProgress(lcs, save);
+    return { coreTotal: total, solved, tried, fresh };
+  }
+
+  function solvedText(solved, tried, total) {
+    const base = `${solved} / ${total} solved`;
+    return tried > 0 ? `${base} \u00b7 ${tried} with help` : base;
   }
 
   /* ---------------- Patterns screen ---------------- */
 
-  const PATTERNS_NOTE = 'Done: tried at least once. ' +
-    'Known: solved alone three times, days apart.';
+  const PATTERNS_NOTE = 'Solved: you marked it Alone at least once ' +
+    '(in time or slow). With help: you used a hint or read the solution, ' +
+    'and have not solved it alone yet.';
 
   let patternsRestoreFocus = null;
 
   function defaultTopicIdx(topics, save) {
     for (let i = 0; i < topics.length; i += 1) {
       const stats = topicCoreStats(topics[i], save);
-      if (stats.done < stats.coreTotal) return i;
+      if (stats.fresh > 0) return i;
     }
     return 0;
   }
@@ -85,16 +93,16 @@
       el('div', { className: 'topic-item-row' },
         el('span', { className: 'topic-item-name' }, topic.name),
         el('span', { className: 'topic-item-count' },
-          `${stats.done} / ${total}`)
+          `${stats.solved} / ${total}`)
       ),
       el('div', { className: 'bar', 'aria-hidden': 'true' },
         el('div', {
-          className: 'bar-known',
-          style: { width: pctWidth(stats.known, total) },
+          className: 'bar-solved',
+          style: { width: pctWidth(stats.solved, total) },
         }),
         el('div', {
-          className: 'bar-done',
-          style: { width: pctWidth(stats.done - stats.known, total) },
+          className: 'bar-tried',
+          style: { width: pctWidth(stats.tried, total) },
         })
       )
     );
@@ -114,7 +122,7 @@
     const options = topics.map((t, idx) => {
       const stats = topicCoreStats(t, save);
       return el('option', { value: String(idx), selected: idx === activeIdx },
-        `${t.name} (${stats.done}/${stats.coreTotal})`
+        `${t.name} (${stats.solved}/${stats.coreTotal})`
       );
     });
 
@@ -156,14 +164,14 @@
   function renderPatternCard(pat, save) {
     const { el, problemRow } = ui();
     const { catalog } = app();
-    const { total, done, known } = countProgress(pat.core, save);
+    const { total, solved, tried } = countProgress(pat.core, save);
     const coreRows = pat.core.map(
       (lc) => problemRow(catalog.get(lc), { mode: 'browse' })
     );
     const extraRows = pat.extra.map(
       (lc) => problemRow(catalog.get(lc), { mode: 'browse', extra: true })
     );
-    const countText = `${done} / ${total} done \u00b7 ${known} known`;
+    const countText = solvedText(solved, tried, total);
     return el('section', { className: 'pattern-card' },
       el('div', { className: 'pattern-card-head' },
         el('h2', { className: 'card-title' }, pat.name),
@@ -867,8 +875,8 @@
       ? Math.round((quizRight / last50.length) * 100)
       : 0;
     return {
-      coreDone: core.done,
-      coreKnown: core.known,
+      coreSolved: core.solved,
+      coreTried: core.tried,
       coreTotal: core.total,
       dueIn7,
       streakDays: streak(save, t),
@@ -895,9 +903,9 @@
     const ratingText = String(Math.round(planStats.rating));
     return el('div', { className: 'stat-grid' },
       renderStatTile(
-        'Core done',
-        `${metrics.coreDone} / ${metrics.coreTotal}`,
-        `${metrics.coreKnown} known`
+        'Core solved',
+        `${metrics.coreSolved} / ${metrics.coreTotal}`,
+        metrics.coreTried > 0 ? `${metrics.coreTried} with help` : null
       ),
       renderStatTile('Unseen level', ratingText),
       renderStatTile('Due in 7 days', String(metrics.dueIn7)),
@@ -1272,8 +1280,7 @@
   function renderTopicProgressRow(topic, idx, stats) {
     const el = ui().el;
     const total = stats.coreTotal;
-    const countText =
-      `${stats.done} / ${total} done \u00b7 ${stats.known} known`;
+    const countText = solvedText(stats.solved, stats.tried, total);
 
     return el('button', {
       type: 'button',
@@ -1283,12 +1290,12 @@
       el('span', { className: 'topic-progress-name' }, topic.name),
       el('div', { className: 'stack-bar', 'aria-hidden': 'true' },
         el('div', {
-          className: 'stack-known',
-          style: { width: pctWidth(stats.known, total) },
+          className: 'stack-solved',
+          style: { width: pctWidth(stats.solved, total) },
         }),
         el('div', {
-          className: 'stack-done',
-          style: { width: pctWidth(stats.done - stats.known, total) },
+          className: 'stack-tried',
+          style: { width: pctWidth(stats.tried, total) },
         }),
         el('div', {
           className: 'stack-new',
