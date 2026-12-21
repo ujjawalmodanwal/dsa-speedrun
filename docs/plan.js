@@ -466,6 +466,13 @@
     if (daysLeft === null) return 1;
     return Math.min(4, Math.ceil(coreLeft / Math.max(1, daysLeft - 7)));
   }
+  // Path first: until every core problem is tried, new path problems fill
+  // the day, and unseen problems and mocks wait.
+  function isPathFirst(settings, phase, coreLeft) {
+    const building = phase === 'learn' || phase === 'sharpen';
+    return settings.pathFirst !== false && building && coreLeft > 0;
+  }
+
   function computeNewCap(phase, minutes, daysLeft, coreLeft, busy, retention) {
     const base = Math.round(PHASE_MULT[phase] * minutes / 120);
     const minNew = pathPace(phase, daysLeft, coreLeft);
@@ -558,6 +565,17 @@
       }
     }
     return { unseenCount: unseen, newCount };
+  }
+
+  function countPathFirst(limits, remaining, est) {
+    const fits = (n) => n * est.new <= remaining + 10;
+    let newCount = Math.min(limits.cap, Math.max(1, limits.minNew));
+    while (newCount < limits.cap && fits(newCount + 1)) newCount += 1;
+    return { unseenCount: 0, newCount };
+  }
+
+  function makeNewItem(lc, est) {
+    return { key: `n-${lc}`, kind: 'new', lc, est: est.new, done: false };
   }
 
   function makeUnseenItem(index, phase, estUnseen) {
@@ -663,7 +681,19 @@
     return paceFocusNote(info);
   }
 
+  function pathFirstNotes(st, info) {
+    const notes = [
+      'Path first: new core problems fill your day until you have tried ' +
+      `every one (${st.coreLeft} left). You can turn this off in Settings.`,
+    ];
+    if (info.busy) {
+      notes.push(`More re-solve time today: ${info.due.length} are due.`);
+    }
+    return notes;
+  }
+
   function buildNotes(ctx, st, today, info) {
+    if (info.pathFirst) return pathFirstNotes(st, info);
     const notes = [ratingNote(ctx.save, today)];
     const tNote = topicNote(ctx.save, ctx.catalog, st);
     if (tNote) notes.push(tNote);
@@ -731,19 +761,22 @@
     return { mockDay, daysSinceMock };
   }
 
-  function buildExtraItems(ctx, st, phase, unseenCount, resolveCount, due) {
+  function buildExtraItems(ctx, st, planInfo, counts) {
+    const { phase, resolves, due, pathFirst } = planInfo;
     const extraResolves = due
-      .slice(resolveCount, resolveCount + 2)
+      .slice(resolves.length, resolves.length + 2)
       .map((lc) => makeResolveItem(ctx.save, lc, st.est));
-    return [makeUnseenItem(unseenCount, phase, st.est.unseen)]
-      .concat(extraResolves);
+    const nextLc = pathFirst ? counts.newPool[counts.newCount] : null;
+    const first = nextLc != null
+      ? makeNewItem(nextLc, st.est)
+      : makeUnseenItem(counts.unseenCount, phase, st.est.unseen);
+    return [first].concat(extraResolves);
   }
 
   function createPlanItems(st, phase, counts, planInfo) {
     const { newPool, drillCount, unseenCount, newCount } = counts;
-    const newItems = newPool.slice(0, newCount).map((lc) => ({
-      key: `n-${lc}`, kind: 'new', lc, est: st.est.new, done: false,
-    }));
+    const newItems = newPool.slice(0, newCount)
+      .map((lc) => makeNewItem(lc, st.est));
     const unseenItems = Array.from(
       { length: unseenCount },
       (_, i) => makeUnseenItem(i, phase, st.est.unseen)
@@ -759,8 +792,7 @@
   }
 
   function buildPlanLists(ctx, st, planInfo) {
-    const { phase, minutes, mockDay, resolves, resolveMins, cap, due } =
-      planInfo;
+    const { phase, minutes, mockDay, resolveMins, cap } = planInfo;
     const newPool = selectNewLcs(ctx, st.topics, cap);
     const drillCount = phase === 'rest' || minutes <= 60
       ? 2
@@ -770,14 +802,14 @@
       (mockDay ? st.est.mock : 0) +
       resolveMins;
     const limits = { cap: newPool.length, minNew: planInfo.minNew };
-    const { unseenCount, newCount } = countUnseenAndNew(
-      phase, minutes, mockDay, limits, minutes - fixedMins, st.est
-    );
+    const { unseenCount, newCount } = planInfo.pathFirst
+      ? countPathFirst(limits, minutes - fixedMins, st.est)
+      : countUnseenAndNew(
+        phase, minutes, mockDay, limits, minutes - fixedMins, st.est
+      );
     const counts = { newPool, drillCount, unseenCount, newCount };
     const items = createPlanItems(st, phase, counts, planInfo);
-    const extra = buildExtraItems(
-      ctx, st, phase, unseenCount, resolves.length, due
-    );
+    const extra = buildExtraItems(ctx, st, planInfo, counts);
     return { items, extra };
   }
 
@@ -794,23 +826,35 @@
   function buildPlanState(ctx, st, today) {
     const save = ctx.save;
     const settings = save.settings || {};
-    const minutes = settings.minutes || 180;
+    // A rebuilt list only plans the time that its kept items leave.
+    const minutes = Math.max(
+      0, (settings.minutes || 180) - (ctx.spentMinutes || 0)
+    );
     const ivDate = settings.interviewDate;
     const daysLeft = ivDate && ivDate >= today
       ? store.daysBetween(today, ivDate)
       : null;
     const phase = resolvePhase(daysLeft, st.coverage);
-    const { mockDay, daysSinceMock } = isMockDay(daysLeft, phase, st, today);
+    const pathFirst = isPathFirst(settings, phase, st.coreLeft);
+    const mock = isMockDay(daysLeft, phase, st, today);
+    const mockDay = mock.mockDay && !pathFirst;
     const due = store.dueLcs(save, today);
     const { resolves, resolveMins, busy } = planResolves(
       save, due, st.est, minutes, phase
     );
     const waiting = due.length - resolves.length;
-    const { cap, minNew, paced } = computeNewCap(
-      phase, minutes, daysLeft, st.coreLeft, busy, st.retention
-    );
+    const { cap, minNew, paced } = pathFirst
+      ? {
+        cap: Math.ceil(minutes / st.est.new) + 2,
+        minNew: pathPace(phase, daysLeft, st.coreLeft),
+        paced: false,
+      }
+      : computeNewCap(
+        phase, minutes, daysLeft, st.coreLeft, busy, st.retention
+      );
     return {
-      minutes, daysLeft, phase, mockDay, daysSinceMock,
+      minutes, daysLeft, phase, pathFirst, mockDay,
+      daysSinceMock: mock.daysSinceMock,
       due, resolves, resolveMins, waiting, busy, cap, minNew, paced,
     };
   }
@@ -828,10 +872,33 @@
       date: today,
       minutes: info.minutes,
       phase: info.phase,
+      pathFirst: info.pathFirst,
       notes,
       items,
       extra,
     };
+  }
+
+  // Builds today's list again, keeping every item already started or done.
+  function rebuild(ctx, old, keepKey) {
+    const started = (it) => it.done || it.key === keepKey ||
+      (Array.isArray(it.results) && it.results.length > 0);
+    const keptItems = ((old && old.items) || []).filter(started);
+    const keptExtra = ((old && old.extra) || []).filter(started);
+    const kept = keptItems.concat(keptExtra);
+    const spentMinutes = kept.reduce(
+      (sum, it) => sum + (Number(it.est) || 0), 0
+    );
+    const next = build({ ...ctx, spentMinutes });
+    const keys = new Set(kept.map((it) => it.key));
+    const lcs = new Set(
+      kept.filter((it) => it.lc != null).map((it) => normLc(it.lc))
+    );
+    const fresh = (it) => !keys.has(it.key) &&
+      (it.lc == null || !lcs.has(normLc(it.lc)));
+    next.items = keptItems.concat(next.items.filter(fresh));
+    next.extra = keptExtra.concat(next.extra.filter(fresh));
+    return next;
   }
 
   function aim(item, problem) {
@@ -895,6 +962,23 @@
     return item;
   }
 
+  // The next path problem that is not on today's list yet.
+  function addNew(ctx, plan) {
+    if (!Array.isArray(plan.extra)) plan.extra = [];
+    const listed = new Set(
+      (plan.items || []).concat(plan.extra)
+        .filter((it) => it.lc != null)
+        .map((it) => normLc(it.lc))
+    );
+    const st = stats(ctx);
+    const pool = selectNewLcs(ctx, st.topics, listed.size + 1);
+    const lc = pool.find((x) => !listed.has(normLc(x)));
+    if (lc == null) return null;
+    const item = makeNewItem(lc, st.est);
+    plan.extra.push(item);
+    return item;
+  }
+
   function totalMinutes(plan) {
     if (!plan || !Array.isArray(plan.items)) return 0;
     return plan.items.reduce((sum, item) => sum + (Number(item.est) || 0), 0);
@@ -904,6 +988,7 @@
   window.DSA.plan = {
     stats,
     build,
+    rebuild,
     target,
     pickUnseen,
     pickDrill,
@@ -912,6 +997,7 @@
     nextItem,
     markDone,
     addUnseen,
+    addNew,
     totalMinutes,
   };
 })();

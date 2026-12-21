@@ -444,6 +444,16 @@ test('solvedOf counts a problem once it is marked solved, even with a hint', () 
   assert.equal(store.solvedOf(save, 4), 'tried');
 });
 
+test('parseImport keeps pathFirst only when it is true or false', () => {
+  const ctx = makeCtx([1], '2026-12-19', [[1, 1]]);
+  const parse = (settings) => (
+    store.parseImport({ version: 2, problems: {}, settings }, ctx).settings
+  );
+  assert.equal(parse({ pathFirst: false }).pathFirst, false);
+  assert.equal(parse({ pathFirst: true }).pathFirst, true);
+  assert.equal('pathFirst' in parse({ pathFirst: 'no' }), false);
+});
+
 test('dueLcs sorts by due asc, then box asc, then numeric lc asc', () => {
   const save = store.emptySave();
   save.problems = {

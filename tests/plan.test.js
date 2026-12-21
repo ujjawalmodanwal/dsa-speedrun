@@ -187,6 +187,8 @@ function buildFixture() {
 }
 
 function makeCtx(save, today = '2026-12-19', fixture = buildFixture()) {
+  // Most tests cover the mixed plan; Path first has its own tests.
+  if (save.settings.pathFirst === undefined) save.settings.pathFirst = false;
   return {
     save,
     catalog: fixture.catalog,
@@ -206,6 +208,7 @@ function logCore(save, lcs, day = '2026-12-10', result = 'alone', mode = 'new') 
 
 test('exposes exact section 2 API on window.DSA.plan and stays pure', () => {
   assert.deepEqual(Object.keys(plan).sort(), [
+    'addNew',
     'addUnseen',
     'aim',
     'build',
@@ -214,14 +217,15 @@ test('exposes exact section 2 API on window.DSA.plan and stays pure', () => {
     'pickDrill',
     'pickMock',
     'pickUnseen',
+    'rebuild',
     'stats',
     'target',
     'totalMinutes',
   ].sort());
 
   const save = store.emptySave();
-  const snap = JSON.stringify(save);
   const ctx = makeCtx(save);
+  const snap = JSON.stringify(save);
   plan.stats(ctx);
   plan.build(ctx);
   plan.pickUnseen(ctx, { target: 1500, seed: 'pure-test' });
@@ -356,6 +360,82 @@ test('an interview date sets a minimum number of new problems a day', () => {
   const pace = Math.min(4, Math.ceil(left / (daysLeft - 7)));
   const newCount = p.items.filter((i) => i.kind === 'new').length;
   assert.ok(newCount >= Math.min(pace, left), `${newCount} < ${pace}`);
+});
+
+test('path first fills the day with new core problems, no unseen problems', () => {
+  const save = store.emptySave();
+  save.settings.minutes = 120;
+  save.settings.pathFirst = true;
+  const p = plan.build(makeCtx(save, '2026-12-19'));
+  assert.equal(p.pathFirst, true);
+  assert.deepEqual(
+    p.items.map((it) => it.kind),
+    ['quiz', 'drill', 'new', 'new', 'new']
+  );
+  assert.deepEqual(
+    p.items.filter((it) => it.kind === 'new').map((it) => it.lc),
+    [1, 2, 3]
+  );
+  assert.deepEqual([p.extra[0].kind, p.extra[0].lc], ['new', 11]);
+  assert.match(p.notes[0], /^Path first: .*\(12 left\)/);
+  assert.ok(plan.totalMinutes(p) <= 130);
+
+  const added = plan.addNew(makeCtx(save, '2026-12-19'), p);
+  assert.deepEqual([added.key, added.lc], ['n-12', 12]);
+});
+
+test('path first is on by default, skips mocks, and ends with the core path', () => {
+  const today = '2026-12-19';
+  const fixture = buildFixture();
+  const save = store.emptySave();
+  save.settings.minutes = 120;
+  const ctx = {
+    save,
+    catalog: fixture.catalog,
+    coreOrder: fixture.coreOrder,
+    topics: fixture.topics,
+    today,
+  };
+  assert.equal(plan.build(ctx).pathFirst, true);
+
+  // Four unlocked topics with one core problem left: no mock yet.
+  logCore(save, [1, 2, 3, 11, 12, 13, 21, 22, 23, 31, 32, 34], '2026-12-10');
+  assert.equal(plan.stats(ctx).unlocked.size, 4);
+  const onePathLeft = plan.build(ctx);
+  assert.equal(onePathLeft.pathFirst, true);
+  assert.equal(onePathLeft.items.some((i) => i.kind === 'mock'), false);
+  save.settings.pathFirst = false;
+  assert.equal(plan.build(ctx).items.some((i) => i.kind === 'mock'), true);
+
+  save.settings.pathFirst = true;
+  logCore(save, [33], '2026-12-10');
+  assert.equal(plan.build(ctx).pathFirst, false);
+});
+
+test('rebuild keeps started items and plans the time left', () => {
+  const today = '2026-12-19';
+  const save = store.emptySave();
+  save.settings.minutes = 120;
+  save.settings.pathFirst = false;
+  const ctx = makeCtx(save, today);
+  const old = plan.build(ctx);
+  old.items.find((it) => it.key === 'quiz').done = true;
+  Object.assign(old.items.find((it) => it.key === 'u1'), { done: true, lc: 101 });
+
+  save.settings.pathFirst = true;
+  const next = plan.rebuild(ctx, old, null);
+  assert.equal(next.pathFirst, true);
+  assert.deepEqual(
+    next.items.map((it) => it.key),
+    ['quiz', 'u1', 'drill', 'n-1', 'n-2']
+  );
+
+  // An item with a session open stays, and its problem is not listed twice.
+  const kept = plan.rebuild(ctx, old, 'n-1');
+  assert.deepEqual(
+    kept.items.filter((it) => it.lc === 1).map((it) => it.key),
+    ['n-1']
+  );
 });
 
 test('mock day triggers with 4 unlocked topics and after 7 days, not before', () => {

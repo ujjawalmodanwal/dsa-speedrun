@@ -442,10 +442,19 @@
     return { save, catalog, coreOrder, topics, today: today() };
   }
 
+  function sessionPlanKey() {
+    return save.session ? save.session.planKey : null;
+  }
+
   function ensurePlan() {
     const t = today();
-    if (save.plan && save.plan.date === t) return false;
-    save.plan = plan.build(planCtx());
+    if (save.plan && save.plan.date === t) {
+      // A list built before Path first existed is rebuilt once.
+      if (save.plan.pathFirst !== undefined) return false;
+      save.plan = plan.rebuild(planCtx(), save.plan, sessionPlanKey());
+    } else {
+      save.plan = plan.build(planCtx());
+    }
     store.persist(save);
     return true;
   }
@@ -564,9 +573,10 @@
     if (starter) starter(item);
   }
 
-  function addUnseen() {
+  function addOneMore() {
     ensurePlan();
-    const item = plan.addUnseen(save.plan);
+    const next = save.plan.pathFirst ? plan.addNew(planCtx(), save.plan) : null;
+    const item = next || plan.addUnseen(save.plan);
     commit();
     return item;
   }
@@ -1488,6 +1498,23 @@
     announce('Applies from tomorrow.');
   }
 
+  function buildPathFirstSetting() {
+    return buildSegmented(
+      [
+        { value: 'on', label: 'On' },
+        { value: 'off', label: 'Off' },
+      ],
+      () => (save.settings.pathFirst === false ? 'off' : 'on'),
+      (val) => {
+        save.settings.pathFirst = val === 'on';
+        save.plan = plan.rebuild(planCtx(), save.plan, sessionPlanKey());
+        commit();
+        announce('Today is updated.');
+      },
+      'Path first'
+    );
+  }
+
   function buildMinutesSetting(planStatusEl) {
     const cur = save.settings.minutes || 180;
     const opts = MINUTE_OPTIONS.some((o) => o.value === cur)
@@ -1646,11 +1673,16 @@
     );
     const note = 'Saved in this browser. ' +
       'Export a save to move it to another device.';
+    const pathFirstNote = 'On: until you have tried every core problem, ' +
+      'Today fills your time with new core problems, with no unseen ' +
+      'problems or mocks. Off: Today mixes in unseen problems.';
     return el('div', { className: 'dialog-body' },
       settingRow('Theme', buildThemeSetting()),
       minutesRow,
       dateRow,
       planStatusEl,
+      settingRow('Path first', buildPathFirstSetting()),
+      el('p', { className: 'tiny', style: { margin: '0' } }, pathFirstNote),
       buildDataSettings(dialog),
       el('p', { className: 'tiny', style: { margin: '0' } }, note)
     );
@@ -1792,7 +1824,7 @@
     commit,
     openSession,
     startItem,
-    addUnseen,
+    addOneMore,
     onQuizRoundDone,
     openMockDialog,
     go,

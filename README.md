@@ -27,10 +27,16 @@ own results, so you never pick topics, counts or difficulty:
 6. **Mock interview**: two unseen problems in 45 minutes, no hints, about
    once a week and more often as an interview date gets close.
 
-Topics you spot or solve least often come up more. When more than five
-re-solves are waiting, new problems pause. Once half the path is done,
-the plan leans further toward unseen problems. Settings has the daily
-time (3 hours by default) and an optional interview date.
+**Path first** (on by default): until you have tried every core problem,
+the day is the warm-up, the drill, any re-solves that are due, and new
+core problems in path order. Unseen problems and mocks wait until the
+path is done. Turn it off in Settings to get the mixed plan below.
+
+In the mixed plan, topics you spot or solve least often come up more.
+When more than five re-solves are waiting, new problems pause. Once half
+the path is done, the plan leans further toward unseen problems.
+Settings has the daily time (3 hours by default), an optional interview
+date and the Path first switch.
 
 The practice window has a timer, a row to pick your first idea, and
 hints. After each problem you log how it went: alone in time, alone but

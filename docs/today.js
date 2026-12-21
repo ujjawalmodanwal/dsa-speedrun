@@ -297,7 +297,7 @@
     );
   }
 
-  function renderExtraSection(extra, save) {
+  function renderExtraSection(extra, save, pathFirst) {
     const el = ui().el;
     return el('section', {
       className: 'card',
@@ -318,8 +318,8 @@
         el('button', {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
-          onClick: () => app().addUnseen(),
-        }, 'One more unseen problem')
+          onClick: () => app().addOneMore(),
+        }, pathFirst ? 'One more core problem' : 'One more unseen problem')
       )
     );
   }
@@ -335,7 +335,7 @@
         renderPlanNotes(p.notes),
         renderPlanCard(p.items || [], save),
         renderAllDoneBanner(p, save),
-        renderExtraSection(p.extra || [], save)
+        renderExtraSection(p.extra || [], save, p.pathFirst)
       )
     );
   }

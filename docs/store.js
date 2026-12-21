@@ -307,6 +307,9 @@
     if (isIsoDate(raw.interviewDate)) {
       settings.interviewDate = raw.interviewDate;
     }
+    if (typeof raw.pathFirst === 'boolean') {
+      settings.pathFirst = raw.pathFirst;
+    }
   }
 
   function normalizeRating(raw, rating) {
